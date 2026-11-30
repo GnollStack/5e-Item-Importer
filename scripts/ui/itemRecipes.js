@@ -20,11 +20,14 @@ export function getItemRecipes() {
         data: item("Automated Charm", { AUTOMATION: { "midi-qol": { flags: { noProvokeReaction: false, onUseMacroName: "" } } } }) });
     const companion = globalThis.game?.modules?.get?.("5e-activity-importer");
     if (companion?.active && getActivitySchemaCompatibility(companion.api).compatible) {
-        for (const recipe of companion.api.recipes?.list?.({ availableOnly: true }) ?? []) {
+        for (const recipe of companion.api.recipes?.list?.({ availableOnly: true, acceptsItemTemplates: true }) ?? []) {
             const blocks = Array.isArray(recipe.data) ? recipe.data : [recipe.data];
-            const data = item(recipe.label.replace(/^[^:]+: /, ""), { Activities: blocks });
+            const data = recipe.itemTemplate ? { SCHEMA_VERSION: 7, ...structuredClone(recipe.itemTemplate) }
+                : item(recipe.label.replace(/^[^:]+: /, ""));
+            const root = Object.keys(data).find(key => key !== "SCHEMA_VERSION");
+            data[root].Activities = blocks;
             recipes.push({ ...recipe, id: "companion-" + recipe.id, label: "Activity Importer: " + recipe.label,
-                data, links: recipe.links.map(link => ({ ...link, path: "EQUIPMENT.Activities.0." + link.path })) });
+                data, links: recipe.links.map(link => ({ ...link, path: root + ".Activities.0." + link.path })) });
         }
     }
     return recipes.map(recipe => ({ ...recipe, text: yaml.dump(recipe.data, { lineWidth: -1, noRefs: true }).trim() }));

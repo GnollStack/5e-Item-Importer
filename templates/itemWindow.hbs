@@ -115,6 +115,9 @@
             </div>
         </details>
 
+        {{#if baseWeaponIds}}
+        <details><summary>Base Weapon IDs in this world</summary><p>{{baseWeaponIds}}</p></details>
+        {{/if}}
         <textarea id="ii-input" placeholder="{{placeholder}}" spellcheck="false"
             aria-describedby="ii-input-help ii-shortcuts"></textarea>
         <div class="ii-input-footer" data-input-help>

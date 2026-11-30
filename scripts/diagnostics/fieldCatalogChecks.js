@@ -34,10 +34,10 @@ export async function runFieldCatalogChecks(moduleId) {
   // Counts are exact per reviewed version.
   const scope61 = { itemTypes: 14, behaviors: "antimagic,applyActiveEffect,difficultTerrain", enchantmentRiders: true };
   const reviewedScope = { "6.0.6": { itemTypes: 13, behaviors: "applyActiveEffect,difficultTerrain", enchantmentRiders: false },
-    "6.1.0": scope61, "6.1.1": scope61 }[game.system.version];
+    "6.1.0": scope61, "6.1.1": scope61, "6.1.2": scope61 }[game.system.version];
   await check("native type registry includes the complete verified scope", () => {
     if (!reviewedScope) {
-      warnings.push("Exact native type counts are verified for dnd5e 6.0.6, 6.1.0 and 6.1.1; current version requires review."); return;
+      warnings.push("Exact native type counts are verified for dnd5e 6.0.6, 6.1.0, 6.1.1 and 6.1.2; current version requires review."); return;
     }
     if (item) {
       assert(first.types.filter(type => type.kind === "item").length === reviewedScope.itemTypes);

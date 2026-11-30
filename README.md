@@ -219,7 +219,7 @@ WEAPON:
 
 *Best for: turning rules text into Items without typing the template yourself.*
 
-The templates are written strictly so chatbots like Claude, ChatGPT and Gemini fill them in correctly, quickly, and only in a way Foundry can understand. Give yours the free [Importer LLM Pack](https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/14.5.0) and it writes complete Items from an item's rules text, one at a time or a whole batch. For best results:
+The templates are written strictly so chatbots like Claude, ChatGPT and Gemini fill them in correctly, quickly, and only in a way Foundry can understand. Give yours the free [Importer LLM Pack](https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/14.5.1) and it writes complete Items from an item's rules text, one at a time or a whole batch. For best results:
 
 1. Create a chat or project in your chatbot, a Claude or ChatGPT Project works well, paste the pack's project instructions, and upload the files its README lists for your modules.
 2. Paste the item's rules text and ask for the Item along with what you want said item to do.
@@ -239,6 +239,12 @@ The templates are written strictly so chatbots like Claude, ChatGPT and Gemini f
 Paste a feature with its header line, such as "General Feat (Prerequisite: Level 4+)" or "3rd-level Fighter feature", or use the Feature template. Uses per rest or recharge, prerequisites and the full text come along.
 
 A feat can also carry what it grants, such as an ability score increase, spells, proficiencies or a choice from a list, so dropping it on a character applies them. Spells and items can be named instead of linked: the preview links each one it finds and lets you search for any it can't.
+
+<div align="center">
+
+<img width="708" height="253" alt="Feat preview showing three compendium sources for Detect Magic and an automatic link for Knock" src="https://raw.githubusercontent.com/GnollStack/bakshis-bazaar-archives/main/5e-item-importer/images/5e-item-importer-feat-compendium-references.png" />
+
+</div>
 
 ---
 
@@ -347,8 +353,8 @@ https://github.com/GnollStack/5e-Item-Importer/releases/latest/download/module.j
 
 | Requirement | Version |
 | --- | --- |
-| Foundry VTT | v14 only, build 14.367 or later; verified on 14.370 |
-| dnd5e | 6.0.6 minimum; verified on 6.0.6, 6.1.0 and 6.1.1 |
+| Foundry VTT | v14 only, build 14.367 or later; verified on 14.371 |
+| dnd5e | 6.0.6 minimum; verified on 6.0.6, 6.1.0, 6.1.1 and 6.1.2 |
 | [5e Activity Importer](https://foundryvtt.com/packages/5e-activity-importer) | Optional premium companion; see [Activity Importer Companion](#activity-importer-companion) |
 
 ---
@@ -361,9 +367,9 @@ https://github.com/GnollStack/5e-Item-Importer/releases/latest/download/module.j
 
 </div>
 
-**Foundry VTT:** v14 only, build 14.367 or later; verified on **14.370**. For a world that stays on Foundry v13, use 5e Item Importer 13.9.1.
+**Foundry VTT:** v14 only, build 14.367 or later; verified on **14.371**. For a world that stays on Foundry v13, use 5e Item Importer 13.9.1.
 
-**Game system:** **dnd5e** 6.0.6 minimum; verified on **6.0.6**, **6.1.0** and **6.1.1**.
+**Game system:** **dnd5e** 6.0.6 minimum; verified on **6.0.6**, **6.1.0**, **6.1.1** and **6.1.2**.
 
 **Optional modules:** **5e Activity Importer** 14.4.0 or later adds activities and effects to imported Items; Item Importer works fully without it, and an older companion shows an update message for attachments while Items still import. **Token Name Lookup** can make `[[lookup @name]]` text prefer token names.
 

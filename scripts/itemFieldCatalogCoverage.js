@@ -9,10 +9,12 @@ import { ADVANCEMENT_TYPE_ROOTS, SUPPORTED_ADVANCEMENT_TYPES, MULTI_LEVEL_ADVANC
 const OWNER = "5e-item-importer";
 // Runtimes the mappings below were reviewed against. dnd5e 6.1.0 added the renown Item type
 // (catalog-only) and the food properties; no stored field of the eight supported types changed.
-const REVIEWED_SYSTEM_VERSIONS = ["6.0.6", "6.1.0", "6.1.1"];
-const REVIEWED_FOUNDRY_VERSIONS = ["14.369", "14.370"];
-const VERIFIED_VERSION = REVIEWED_SYSTEM_VERSIONS.at(-1);
-const REVIEWED_LABEL = "Foundry " + REVIEWED_FOUNDRY_VERSIONS.join(" / ") + " and dnd5e " + REVIEWED_SYSTEM_VERSIONS.join(" / ");
+const priorSystems = ["6.0.6", "6.1.0", "6.1.1"];
+const REVIEWED_RUNTIMES = {"14.369": priorSystems, "14.370": priorSystems, "14.371": ["6.1.2"]};
+const REVIEWED_FOUNDRY_VERSIONS = Object.keys(REVIEWED_RUNTIMES);
+const VERIFIED_VERSION = REVIEWED_RUNTIMES[REVIEWED_FOUNDRY_VERSIONS.at(-1)].at(-1);
+const REVIEWED_LABEL = Object.entries(REVIEWED_RUNTIMES)
+  .map(([core, systems]) => "Foundry " + core + " with dnd5e " + systems.join(" / ")).join("; ");
 const SUPPORTED = ["weapon", "equipment", "consumable", "tool", "loot", "container", "spell", "feat"];
 const PHYSICAL = SUPPORTED.filter(isPhysicalItemType);
 const EQUIPPABLE = PHYSICAL.filter(type => type !== "loot");
@@ -257,7 +259,7 @@ function runningOptions(key) {
 function sheetFor(field, entries, current, environment = {}) {
   const path = pathKey(field.path);
   // The reviewed option lists below are identical in dnd5e 6.0.6, 6.1.0 and 6.1.1; the label names the running one.
-  const systemLabel = REVIEWED_SYSTEM_VERSIONS.includes(environment.systemVersion) ? environment.systemVersion : VERIFIED_VERSION;
+  const systemLabel = current ? environment.systemVersion : VERIFIED_VERSION;
   const sheet = {
     status: "needs-review", verifiedVersion: null, options: [], conditions: [],
     inactiveBehavior: "Not reviewed for this field.", references: []
@@ -334,7 +336,7 @@ function decorate(field, environment) {
   const output = clone(field);
   const path = pathKey(field.path);
   const version = environment?.systemVersion ?? "";
-  const current = REVIEWED_SYSTEM_VERSIONS.includes(version) && REVIEWED_FOUNDRY_VERSIONS.includes(environment?.foundryVersion);
+  const current = REVIEWED_RUNTIMES[environment?.foundryVersion]?.includes(version) === true;
   const kind = field.kind === "advancement" ? "advancement" : "item";
   const applicable = mappings.filter(entry => (entry.kind ?? "item") === kind && entry.types.includes(field.type) && samePath(path, entry.path));
   const coverage = { status: "needs-review", owner: OWNER, yamlLocations: [], aliases: [], acceptedRepresentations: [], conversions: [], stages: stages("needs-review"), evidence: [] };

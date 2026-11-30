@@ -34,6 +34,13 @@ export async function runExplicitItemYamlTests() {
     try { await run(); results.push({name,passed:true}); }
     catch (error) { results.push({name,passed:false,details:{error:error.message}}); }
   };
+  await test("Container preview explains the stored quantity and magical property", async () => {
+    const parsed = await build({ SCHEMA_VERSION: 7, CONTAINER: { ITEM: { Name: "Magic Satchel" },
+      INVENTORY: { Quantity: 5 }, ATTUNEMENT: { "Magic Bonus": 2 } } });
+    requireValue(parsed.item.quantity === 1 && parsed.item.itemData.system.quantity === 1, "Preview and stored quantities differ.");
+    requireValue(parsed.item.isMagical && !parsed.item.magicBonus, "Preview shows an unsupported numeric bonus.");
+    requireValue(["INVENTORY.Quantity", "ATTUNEMENT.Magic Bonus"].every(key => parsed.warnings.some(w => w.includes(key))), "Missing preview warning.");
+  });
   await test("Explicit damage summaries match and omitted default versatile damage stays quiet",async()=>{
     const parsed=await build({SCHEMA_VERSION:2,WEAPON:{ITEM:{Name:"Comparison Glaive","Weapon Type":"martialM","Base Weapon":"glaive"},DAMAGE:{DAMAGE_DATA:{"Dice Count":1,"Die Denomination":10,"Damage Types":["slashing"],"Custom Enabled":false,"Custom Formula":"2d8"}}}});
     const empty={number:null,denomination:null,bonus:"",types:[],custom:{enabled:false,formula:""},scaling:{mode:"",number:1,formula:""}};

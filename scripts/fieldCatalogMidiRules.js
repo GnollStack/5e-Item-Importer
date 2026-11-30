@@ -7,7 +7,8 @@ export const MIDI_REVIEWED_RUNTIMES = Object.freeze([
     Object.freeze({ midi: "14.6.11", system: "6.0.6", foundry: "14.370" }),
     Object.freeze({ midi: "14.6.14", system: "6.0.6", foundry: "14.370" }),
     Object.freeze({ midi: "14.7.0", system: "6.1.0", foundry: "14.370" }),
-    Object.freeze({ midi: "14.7.0", system: "6.1.1", foundry: "14.370" })
+    Object.freeze({ midi: "14.7.0", system: "6.1.1", foundry: "14.370" }),
+    Object.freeze({ midi: "14.7.1", system: "6.1.2", foundry: "14.371" })
 ]);
 /** The review the templates and labels name. */
 export const MIDI_REVIEW = MIDI_REVIEWED_RUNTIMES.find(runtime => runtime.midi === "14.7.0" && runtime.system === "6.1.0");

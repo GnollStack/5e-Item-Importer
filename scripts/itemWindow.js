@@ -196,6 +196,7 @@ export class ItemWindow extends HandlebarsApplicationMixin(ApplicationV2) {
       autoParse: game.settings.get(MODULE_NAME, "autoParse"),
       placeholder: localize("II.Input.Placeholder", "Paste item text here, select a template, or drop a document/file..."),
       templates: ITEM_TEMPLATES,
+      baseWeaponIds: Object.keys(globalThis.CONFIG?.DND5E?.weaponIds ?? {}).sort().join(", "),
       recipes: getItemRecipes(),
       savedPresets: listSavedPresets(),
       actorDestinations,

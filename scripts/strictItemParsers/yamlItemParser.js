@@ -1199,7 +1199,12 @@ export class YamlItemParser {
                 this.addError(`Quantity must be an integer; received "${inv['Quantity']}"`);
                 itemData.quantity = 1;
             } else {
-                itemData.quantity = parsedQuantity;
+                if (type === 'container' && parsedQuantity >= 0 && parsedQuantity !== 1) {
+                    this.addWarning(`INVENTORY.Quantity is ${parsedQuantity}. dnd5e stores one container, so the imported quantity will be 1.`);
+                    itemData.quantity = 1;
+                } else {
+                    itemData.quantity = parsedQuantity;
+                }
             }
             itemData.identified = asBool(inv['Identified'], getDefaultIdentifiedSetting());
             itemData.equipped = asBool(inv['Equipped'], false);
@@ -1302,6 +1307,10 @@ export class YamlItemParser {
         }
         item.magicBonus = parsed;
         if (parsed !== 0) item.isMagical = true;
+        if (parsed !== 0 && ['container', 'tool'].includes(item.type)) {
+            this.addWarning(`ATTUNEMENT.Magic Bonus "${parsed}" marks this ${item.type} as magical. dnd5e does not store the numeric bonus on this Item type.`);
+            item.magicBonus = 0;
+        }
         if (typeof parsed === 'number' && (parsed < 0 || parsed > 3)) {
             this.addWarning(`${label} (${parsed}) is outside the typical range 0 to 3.`);
         }
@@ -1595,6 +1604,10 @@ export class YamlItemParser {
             const systemValue = BASE_WEAPON_MAP[baseKey];
             if (systemValue) {
                 item.baseWeapon = systemValue;
+                const activeWeapons = globalThis.CONFIG?.DND5E?.weaponIds;
+                if (activeWeapons && Object.keys(activeWeapons).length && !Object.hasOwn(activeWeapons, systemValue)) {
+                    this.addWarning(`Base Weapon "${systemValue}" is preserved but is not registered under this world's rules.`);
+                }
             } else {
                 item.baseWeapon = baseKey;
                 if (!isRegisteredBaseItem(baseKey, ['weaponIds'])) {

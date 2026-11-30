@@ -9,7 +9,7 @@
  */
 
 /** The pack this release teaches. tools/Test-LlmPack.mjs checks it against llm-pack/pack.json. */
-export const LLM_PACK_VERSION = "14.5.0";
+export const LLM_PACK_VERSION = "14.5.1";
 export const LLM_PACK_URL = "https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/" + LLM_PACK_VERSION;
 
 const MODULES = [["5e-item-importer", "5e Item Importer"], ["5e-activity-importer", "5e Activity Importer"]];

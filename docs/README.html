@@ -191,7 +191,7 @@ WEAPON:
 
 <h3 id="chatbot-workflow">Let a Chatbot Fill It In</h3>
 <p><em>Best for: turning rules text into Items without typing the template yourself.</em></p>
-<p>The templates are written strictly so chatbots like Claude, ChatGPT and Gemini fill them in correctly, quickly, and only in a way Foundry can understand. Give yours the free <a href="https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/14.5.0">Importer LLM Pack</a> and it writes complete Items from an item's rules text, one at a time or a whole batch. For best results:</p>
+<p>The templates are written strictly so chatbots like Claude, ChatGPT and Gemini fill them in correctly, quickly, and only in a way Foundry can understand. Give yours the free <a href="https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/14.5.1">Importer LLM Pack</a> and it writes complete Items from an item's rules text, one at a time or a whole batch. For best results:</p>
 <ol>
 <li>Create a chat or project in your chatbot, a Claude or ChatGPT Project works well, paste the pack's project instructions, and upload the files its README lists for your modules.</li>
 <li>Paste the item's rules text and ask for the Item along with what you want said item to do.</li>
@@ -205,6 +205,9 @@ WEAPON:
 <p><em>Best for: class features, feats, species traits and monster traits.</em></p>
 <p>Paste a feature with its header line, such as &quot;General Feat (Prerequisite: Level 4+)&quot; or &quot;3rd-level Fighter feature&quot;, or use the Feature template. Uses per rest or recharge, prerequisites and the full text come along.</p>
 <p>A feat can also carry what it grants, such as an ability score increase, spells, proficiencies or a choice from a list, so dropping it on a character applies them. Spells and items can be named instead of linked: the preview links each one it finds and lets you search for any it can't.</p>
+<div style="text-align: center;">
+<a href="https://raw.githubusercontent.com/GnollStack/bakshis-bazaar-archives/main/5e-item-importer/images/5e-item-importer-feat-compendium-references.png"><img width="708" height="253" alt="Feat preview showing three compendium sources for Detect Magic and an automatic link for Knock" src="https://raw.githubusercontent.com/GnollStack/bakshis-bazaar-archives/main/5e-item-importer/images/5e-item-importer-feat-compendium-references.png" style="max-width: 100%; height: auto;" loading="lazy" decoding="async" /></a>
+</div>
 <hr />
 
 <h3 id="batch-imports">A Whole Shop at Once</h3>
@@ -353,11 +356,11 @@ In a template, write <code>Description: |</code> and indent the text beneath it,
 <tbody>
 <tr>
 <td>Foundry VTT</td>
-<td>v14 only, build 14.367 or later; verified on 14.370</td>
+<td>v14 only, build 14.367 or later; verified on 14.371</td>
 </tr>
 <tr>
 <td>dnd5e</td>
-<td>6.0.6 minimum; verified on 6.0.6, 6.1.0 and 6.1.1</td>
+<td>6.0.6 minimum; verified on 6.0.6, 6.1.0, 6.1.1 and 6.1.2</td>
 </tr>
 <tr>
 <td><a href="https://foundryvtt.com/packages/5e-activity-importer">5e Activity Importer</a></td>
@@ -369,8 +372,8 @@ In a template, write <code>Description: |</code> and indent the text beneath it,
 <div style="text-align: center;">
 <h2 id="compatibility">Compatibility</h2>
 </div>
-<p><strong>Foundry VTT:</strong> v14 only, build 14.367 or later; verified on <strong>14.370</strong>. For a world that stays on Foundry v13, use 5e Item Importer 13.9.1.</p>
-<p><strong>Game system:</strong> <strong>dnd5e</strong> 6.0.6 minimum; verified on <strong>6.0.6</strong>, <strong>6.1.0</strong> and <strong>6.1.1</strong>.</p>
+<p><strong>Foundry VTT:</strong> v14 only, build 14.367 or later; verified on <strong>14.371</strong>. For a world that stays on Foundry v13, use 5e Item Importer 13.9.1.</p>
+<p><strong>Game system:</strong> <strong>dnd5e</strong> 6.0.6 minimum; verified on <strong>6.0.6</strong>, <strong>6.1.0</strong>, <strong>6.1.1</strong> and <strong>6.1.2</strong>.</p>
 <p><strong>Optional modules:</strong> <strong>5e Activity Importer</strong> 14.4.0 or later adds activities and effects to imported Items; Item Importer works fully without it, and an older companion shows an update message for attachments while Items still import. <strong>Token Name Lookup</strong> can make <code>[[lookup @name]]</code> text prefer token names.</p>
 <hr />
 <div style="text-align: center;">
