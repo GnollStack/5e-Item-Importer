@@ -84,7 +84,32 @@ export function getFixtureCounts(runId = null) {
     };
 }
 
+const activeRuns = new Set();
+const validRunId = value => typeof value === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(value);
+
+function itemsForRun(runId) {
+    return collectionValues(game.items).filter(item => getFixtureMarker(item)?.runId === runId);
+}
+
+function refuse(message) {
+    return { success: false, errors: [message] };
+}
+
 export async function runItemImporterAutomation(args = {}) {
+    if (args.confirmMutation !== true) return refuse("confirmMutation: true is required.");
+    if (args.suite !== undefined && !["explicit", "stormglass", "view"].includes(args.suite)) return refuse("Unknown automation suite.");
+    const runId = args.runId === undefined ? ItemUtils.randomID() : args.runId;
+    if (!validRunId(runId)) return refuse("Invalid fixture runId.");
+    if (activeRuns.has(runId) || itemsForRun(runId).length) return refuse("This runId is in use. Inspect the earlier run before cleanup.");
+    activeRuns.add(runId);
+    try {
+        return await runFixtures(args, runId);
+    } finally {
+        activeRuns.delete(runId);
+    }
+}
+
+async function runFixtures(args, runId) {
     if (args.suite === "view") {
         const { runImportViewFixtures } = await import("./diagnostics/importViewFixtures.js");
         const { ItemWindow } = await import("./itemWindow.js");
@@ -92,7 +117,6 @@ export async function runItemImporterAutomation(args = {}) {
         const Renderer = await import("./ui/itemWindowRenderer.js");
         return runImportViewFixtures({ Window: ItemWindow, Actions, moduleId: MODULE_NAME, prefix: "ii", text: FIXTURE_ITEM_TEXT, Renderer });
     }
-    const runId = normalizeRunId(args.runId);
     const cleanupBefore = args.cleanupBefore !== false;
     const cleanupAfter = args.cleanupAfter !== false;
     const steps = [];
@@ -100,10 +124,7 @@ export async function runItemImporterAutomation(args = {}) {
     const sourcesBefore = snapshotNonFixtureDocumentSources();
 
     if (cleanupBefore) {
-        steps.push({
-            step: "cleanupBefore",
-            ...(await cleanupItemImporterFixtures({ confirmMutation: true, runId }))
-        });
+        steps.push({ step: "cleanupBefore", success: true, runId, deleted: 0, deletedIds: [] });
     }
 
     const marker = createFixtureMarker(runId, "Item");
@@ -134,7 +155,7 @@ export async function runItemImporterAutomation(args = {}) {
         steps.push({ step: "createItemFixture", success: false, error: creationError });
     } finally {
         if (cleanupAfter) {
-            cleanupAfterResult = await cleanupItemImporterFixtures({ confirmMutation: true, runId });
+            cleanupAfterResult = await cleanupFixturesInternal({ runId });
             steps.push({
                 step: "cleanupAfter",
                 ...cleanupAfterResult
@@ -171,35 +192,44 @@ export async function runItemImporterAutomation(args = {}) {
 }
 
 export async function cleanupItemImporterFixtures(args = {}) {
-    if (args.confirmMutation !== true) {
-        return {
-            success: false,
-            error: "confirmMutation: true is required."
-        };
-    }
+    if (args.confirmMutation !== true) return refuse("confirmMutation: true is required.");
+    if (!validRunId(args.runId)) return refuse("An exact fixture runId is required.");
+    if (activeRuns.has(args.runId)) return refuse("This runId is still active.");
+    return cleanupFixturesInternal({ runId: args.runId });
+}
 
-    const runId = normalizeRunId(args.runId, { allowEmpty: true });
+async function cleanupFixturesInternal({ runId }) {
     const before = getFixtureCounts(runId);
     const fixtures = findFixtureItems(runId);
     const itemIds = fixtures.map(item => item.id).filter(Boolean);
 
+    // Exact-run recovery may include a renamed fixture alongside an
+    // unrelated document with a malformed or different-world marker.
+    // Remove only verified IDs and report any unresolved claims below.
+    if (!game.items || itemIds.length !== fixtures.length) {
+        return refuse("Fixture identity unavailable for this runId. No documents removed.");
+    }
     if (itemIds.length > 0) {
         await CONFIG.Item.documentClass.deleteDocuments(itemIds);
     }
 
+    const deletedIds = itemIds.filter(id => !game.items.has(id));
     const after = getFixtureCounts(runId);
+    const unresolved = itemsForRun(runId).length;
+    const success = deletedIds.length === itemIds.length && unresolved === 0;
 
     return {
-        success: after.total === 0,
-        runId: runId || null,
+        success,
+        unresolved,
+        runId,
         fixturePrefix: FIXTURE_PREFIX,
         fixtureFlag: FIXTURE_FLAG,
         before,
         after,
-        deleted: itemIds.length,
-        deletedIds: itemIds,
-        ...(after.total === 0 ? {} : {
-            error: `${after.total} Item Importer fixture document(s) remain after cleanup.`
+        deleted: deletedIds.length,
+        deletedIds,
+        ...(success ? {} : {
+            error: "Surviving or out-of-scope fixture markers require review."
         })
     };
 }
@@ -282,11 +312,11 @@ function isFixtureItem(item, runId = null) {
     const marker = getFixtureMarker(item);
     const name = String(item?._source?.name ?? item?.name ?? "");
     const markerName = String(marker?.fixtureName ?? "");
-    const requestedRunId = normalizeRunId(runId, { allowEmpty: true });
+    const requestedRunId = runId;
 
     if (!marker || typeof marker !== "object") return false;
-    const markerRunId = normalizeRunId(marker.runId, { allowEmpty: true });
-    if (!markerRunId || !markerName.startsWith(`${FIXTURE_PREFIX} ${markerRunId} `)) return false;
+    const markerRunId = marker.runId;
+    if (!validRunId(markerRunId) || !markerName.startsWith(`${FIXTURE_PREFIX} ${markerRunId} `)) return false;
     if (marker.worldId !== getWorldId()) return false;
     if (requestedRunId && marker.runId !== requestedRunId) return false;
     // Native unidentified preparation can replace the visible name; use the
@@ -313,14 +343,6 @@ function createFixtureMarker(runId, fixtureName) {
         sceneId: canvas?.scene?.id ?? null,
         createdAt: new Date().toISOString()
     };
-}
-
-function normalizeRunId(value, { allowEmpty = false } = {}) {
-    if (typeof value === "string" && /^[A-Za-z0-9_-]+$/.test(value.trim())) {
-        return value.trim();
-    }
-    if (allowEmpty) return "";
-    return ItemUtils.randomID();
 }
 
 function getWorldId() {

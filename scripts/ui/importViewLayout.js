@@ -28,6 +28,11 @@ export class ImportViewLayout {
         try { this.preferences = normalizeViewPreferences(JSON.parse(storage.getItem(this.key))); }
         catch { this.preferences = normalizeViewPreferences(); }
         this.controller = new AbortController();
+        // Foundry can treat Tab on a disclosure as the canvas token shortcut.
+        // Keep the browser's default focus traversal in both directions.
+        this.root.addEventListener("keydown", event => {
+            if (event.key === "Tab" && event.target?.tagName === "SUMMARY") event.stopPropagation();
+        }, { signal: this.controller.signal });
         this.bindMenu();
         this.bindPreview();
         for (const panel of this.root.querySelectorAll("details[data-view-panel]")) {

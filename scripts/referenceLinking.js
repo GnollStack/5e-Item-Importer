@@ -175,14 +175,27 @@ export function compendiumCandidate(pack, entry, documentName, game = globalThis
     };
 }
 
+/** Apply the search visibility boundary to direct references and their containers. */
+export function canReadReference(document, game = globalThis.game, packId = document?.pack) {
+    if (!document) return false;
+    try {
+        if (packId && game?.packs?.get?.(packId)?.visible !== true) return false;
+        for (const entry of [document, document.parent]) {
+            if (!entry) continue;
+            if (entry.visible === false) return false;
+            if (typeof entry.testUserPermission === "function"
+                && entry.testUserPermission(game?.user, "LIMITED") !== true) return false;
+        }
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 /** World Items or Actors the current user can see. */
 export function accessibleWorldDocuments(documentName, game = globalThis.game) {
     const collection = documentName === "Actor" ? game?.actors : documentName === "Item" ? game?.items : null;
-    return values(collection).filter(document => {
-        if (!document || document.visible === false) return false;
-        if (typeof document.testUserPermission !== "function") return true;
-        try { return document.testUserPermission(game?.user, "LIMITED") === true; } catch { return false; }
-    });
+    return values(collection).filter(document => canReadReference(document, game));
 }
 
 const fetchedIndexes = new WeakSet();

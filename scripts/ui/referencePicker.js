@@ -269,7 +269,21 @@ function searchWindowClass() {
             super._onClose?.(options);
             clearTimeout(this.refpick.timer);
             clearInterval(this.refpick.watch);
-            if (this.refpick.binding.window === this) this.refpick.binding.window = null;
+            const { binding, ownerApp, host } = this.refpick;
+            if (binding.window !== this) return;
+            binding.window = null;
+            if (!ownerApp?.isConnected) return;
+            const doc = ownerApp.ownerDocument;
+            if (doc.activeElement && doc.activeElement !== doc.body && !this.element?.contains(doc.activeElement)) return;
+            // A successful pick rerenders the field. Match the same result
+            // and profile only, and leave an ambiguous replacement alone.
+            const fields = ["itemIndex", "resultIndex", "uuidField", "profileIndex"];
+            const candidates = host.isConnected ? [host] :
+                [...ownerApp.querySelectorAll("[data-refpick]")].filter(field =>
+                    fields.every(key => field.dataset[key] === host.dataset[key]));
+            if (candidates.length === 1) {
+                candidates[0].querySelector('[data-refpick-action="change"], [data-refpick-action="search"]')?.focus();
+            }
         }
 
         #options() {

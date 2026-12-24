@@ -88,8 +88,6 @@
 
 ### Paste a Stat Block
 
-*Best for: items from books, PDFs, websites and your notes.*
-
 Copy the item as it's printed, paste it into **Import Item**, and click **Preview**. The importer picks out the name, type, rarity, price, weight, damage, properties and description, and shows you the Item before anything is created. It reads the usual stat block layout best:
 
 ```text
@@ -110,8 +108,6 @@ Put the name alone on the first line and leave a blank line before the descripti
 <a id="template-reference"></a>
 
 ### Fill In a Template
-
-*Best for: tricky homebrew, and anything pasted text gets wrong.*
 
 Pick a template in the window, fill in the fields, and click **Preview**. Every setting has its own field, so nothing is guessed, and the preview names anything to fix. There are templates for weapons, armor and other equipment, consumables, tools, loot, containers, spells and features, plus ready-made recipes such as an item with several rarities or charges that return at dawn. For a quick draft, a few lines such as `name:` and `type:` are enough.
 
@@ -217,9 +213,7 @@ WEAPON:
 
 ### Let a Chatbot Fill It In
 
-*Best for: turning rules text into Items without typing the template yourself.*
-
-The templates are written strictly so chatbots like Claude, ChatGPT and Gemini fill them in correctly, quickly, and only in a way Foundry can understand. Give yours the free [Importer LLM Pack](https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/14.5.1) and it writes complete Items from an item's rules text, one at a time or a whole batch. For best results:
+The templates are written strictly so chatbots like Claude, ChatGPT and Gemini fill them in correctly, quickly, and only in a way Foundry can understand. Give yours the free [Importer LLM Pack](https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/14.5.2) and it writes complete Items from an item's rules text, one at a time or a whole batch. For best results:
 
 1. Create a chat or project in your chatbot, a Claude or ChatGPT Project works well, paste the pack's project instructions, and upload the files its README lists for your modules.
 2. Paste the item's rules text and ask for the Item along with what you want said item to do.
@@ -234,11 +228,9 @@ The templates are written strictly so chatbots like Claude, ChatGPT and Gemini f
 
 ### Feats & Features
 
-*Best for: class features, feats, species traits and monster traits.*
+Paste a class feature, feat, species trait or monster trait with its header line, such as "General Feat (Prerequisite: Level 4+)" or "3rd-level Fighter feature", or use the Feature template. Uses per rest or recharge, prerequisites and the full text come along.
 
-Paste a feature with its header line, such as "General Feat (Prerequisite: Level 4+)" or "3rd-level Fighter feature", or use the Feature template. Uses per rest or recharge, prerequisites and the full text come along.
-
-A feat can also carry what it grants, such as an ability score increase, spells, proficiencies or a choice from a list, so dropping it on a character applies them. Spells and items can be named instead of linked: the preview links each one it finds and lets you search for any it can't.
+A feat can also carry what it grants, such as an ability score increase, spells, proficiencies or a choice from a list, so dropping it on a character applies them. Name the spells and items it grants, and the preview links each one it finds and lets you search for any it can't.
 
 <div align="center">
 
@@ -272,11 +264,11 @@ Choose where Items go: a world folder, a character, or a compendium you can edit
 
 5e Item Importer creates Items on its own. Add the premium **5e Activity Importer** and the same import brings the Item's attacks, saves, damage, healing and effects, so it works at the table right away.
 
-- **One menu:** **Import Item** joins Activity Importer's **Add Activity / Effect** menu in the Items Directory. Turn off **Merge with Activity Importer Dropdown** to keep a separate button.
-- **Mechanics included:** templates can carry activities and effects; [full-native-weapon.yaml](docs/examples/full-native-weapon.yaml) is a complete example.
-- **Checked first:** activities, effects and the spells or creatures they link are checked before anything is written.
-- **With or without MIDI-QOL:** MIDI-QOL settings are kept where it runs, and left out with a note where it doesn't.
-- **Share it:** right-click an Item and choose **Copy Full Item YAML** or **Download Full Item YAML** to export it with its mechanics.
+- **Import Item** joins Activity Importer's **Add Activity / Effect** menu in the Items Directory. Turn off **Merge with Activity Importer Dropdown** to keep a separate button.
+- Templates can carry activities and effects. [full-native-weapon.yaml](docs/examples/full-native-weapon.yaml) is a complete example.
+- The preview checks activities, effects and the spells or creatures they link before anything is written.
+- MIDI-QOL settings are kept if your world runs MIDI-QOL. If it doesn't, the preview lists what was left out.
+- Right-click an Item and choose **Copy Full Item YAML** or **Download Full Item YAML** to export it with its mechanics.
 
 Without the companion, the Item itself still imports, and the preview says the mechanics will be skipped.
 
@@ -405,13 +397,13 @@ await api.copyExport(item);
 await api.downloadExport(item);
 ```
 
-API undo is intentionally explicit: `api.history.undo(sessionId, { confirmed: true })`. The legacy `api.import(text, folderId)` signature remains supported.
+Undo needs a confirmation flag: `api.history.undo(sessionId, { confirmed: true })`. The older `api.import(text, folderId)` form still works.
 
 `api.import()` creates one Item. A `CONTAINER` with nested `CONTENTS` returns an error that points to the import window's batch flow, and an Item with an unresolved reference (a granted item, choice pool entry, or container) returns the missing references as issues without creating anything.
 
-New strict YAML starts with `SCHEMA_VERSION: 7`. Older versions (0 to 6) still import, and YAML that declares a newer version than the installed importer knows is refused instead of half-imported. Schema 7 added food properties and Unidentified Contents; 6 added feature advancement, container contents and document references; 5 added the `FEAT` root and combat recovery periods; 4 added typed automation storage.
+New strict YAML starts with `SCHEMA_VERSION: 7`. Older versions (0 to 6) still import, and YAML that declares a newer version than the installed importer knows is refused. Schema 7 added food properties and Unidentified Contents; 6 added feature advancement, container contents and document references; 5 added the `FEAT` root and combat recovery periods; 4 added typed automation storage.
 
-**Core export** (`api.export()`, the default, and **Copy Core Item YAML**) writes the Item without activities or effects. **Full export** (`api.exportFull()`, `{ mode: "full" }` and the Full Item YAML menu entries) adds them through Activity Importer; when something can't be written out exactly, it stops with an error instead of dropping it. Batch exports separate Items with `---`.
+**Core export** (`api.export()`, the default, and **Copy Core Item YAML**) writes the Item without activities or effects. **Full export** (`api.exportFull()`, `{ mode: "full" }` and the Full Item YAML menu entries) adds them through Activity Importer and stops with an error if something can't be written out. Batch exports separate Items with `---`.
 
 Item properties without a field of their own use this shape:
 

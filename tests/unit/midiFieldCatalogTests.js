@@ -195,7 +195,8 @@ export function runMidiFieldCatalogTests({ provider, decorate }) {
             // MIDI-QOL 14.6.11 (dnd5e 6.0) and 14.7.0 (dnd5e 6.1 only) store the same fields: both stay reviewed.
             assert(isReviewedMidiRuntime("14.6.11", "6.0.6", "14.370") && isReviewedMidiRuntime("14.7.0", "6.1.0", "14.370"), "A reviewed MIDI runtime is missing.");
             assert(isReviewedMidiRuntime("14.6.14", "6.0.6", "14.370") && isReviewedMidiRuntime("14.7.0", "6.1.1", "14.370"), "MIDI-QOL 14.6.14 or dnd5e 6.1.1 is missing.");
-            assert(MIDI_REVIEW.midi === "14.7.0" && MIDI_REVIEW.system === "6.1.0", "The named review moved.");
+            assert(isReviewedMidiRuntime("14.7.1", "6.1.2", "14.371") && isReviewedMidiRuntime("14.7.5", "6.1.2", "14.371"), "A MIDI-QOL 14.7 runtime on dnd5e 6.1.2 is missing.");
+            assert(MIDI_REVIEW.midi === "14.7.5" && MIDI_REVIEW.system === "6.1.2", "The named review moved.");
             assert(!isReviewedMidiRuntime("14.7.0", "6.0.6") && !isReviewedMidiRuntime("14.6.11", "6.1.0"), "A MIDI version is reviewed on a dnd5e it cannot run on.");
             assert(midiRulesFor({ kind: "activity", type: "attack", path: "midiProperties.followUp" }, { version: "14.6.11", active: true }).sheet.status === "reviewed");
         });

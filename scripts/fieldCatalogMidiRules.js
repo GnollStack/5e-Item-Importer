@@ -1,17 +1,19 @@
 import { automationFieldEntries } from "./automationFields.js";
 /** Reviewed source annotations, not validators or a generated snapshot. Keep importer copies identical. */
-// Reviewed MIDI-QOL runtimes. MIDI-QOL 14.6.x runs on dnd5e 6.0 only and 14.7.0 on dnd5e 6.1 only.
+// Reviewed MIDI-QOL runtimes. MIDI-QOL 14.6.x runs on dnd5e 6.0 only and 14.7.x on dnd5e 6.1 only.
 // 14.6.14 and 14.7.0 declare the same activity fields, sheet templates and sheet choices as 14.6.11
-// (compared 2026-11-19); dnd5e 6.1.1 is a bug-fix release of 6.1.0. All stay reviewed.
+// (compared 2026-11-19); dnd5e 6.1.1 is a bug-fix release of 6.1.0. 14.7.5 declares the same fields,
+// flags, sheet templates and sheet choices as 14.7.0 (compared 2026-12-23). All stay reviewed.
 export const MIDI_REVIEWED_RUNTIMES = Object.freeze([
     Object.freeze({ midi: "14.6.11", system: "6.0.6", foundry: "14.370" }),
     Object.freeze({ midi: "14.6.14", system: "6.0.6", foundry: "14.370" }),
     Object.freeze({ midi: "14.7.0", system: "6.1.0", foundry: "14.370" }),
     Object.freeze({ midi: "14.7.0", system: "6.1.1", foundry: "14.370" }),
-    Object.freeze({ midi: "14.7.1", system: "6.1.2", foundry: "14.371" })
+    Object.freeze({ midi: "14.7.1", system: "6.1.2", foundry: "14.371" }),
+    Object.freeze({ midi: "14.7.5", system: "6.1.2", foundry: "14.371" })
 ]);
 /** The review the templates and labels name. */
-export const MIDI_REVIEW = MIDI_REVIEWED_RUNTIMES.find(runtime => runtime.midi === "14.7.0" && runtime.system === "6.1.0");
+export const MIDI_REVIEW = MIDI_REVIEWED_RUNTIMES.find(runtime => runtime.midi === "14.7.5" && runtime.system === "6.1.2");
 
 /** True when this MIDI-QOL version (and, when given, dnd5e and Foundry versions) is a reviewed runtime. */
 export function isReviewedMidiRuntime(midiVersion, systemVersion, foundryVersion) {
@@ -99,7 +101,7 @@ export function midiRulesFor(field, midi) {
                     "MidiQOL.midiPropertiesOptions." + registryKey, { kind: "running-midi-registry", note: "Current registry may include further extensions." })
                     : contextual("MidiQOL.midiPropertiesOptions", "Runtime registry unavailable."));
             }
-            if (leaf === "triggeredActivityRollAs") condition("The sheet restricts Roll As to self when the resolved target reports isSelfTriggerableOnly. In reviewed 14.6.11 and 14.7.0, Cast returns false; Forward is not triggerable. Historical comments are not authoritative.");
+            if (leaf === "triggeredActivityRollAs") condition("The sheet restricts Roll As to self when the resolved target reports isSelfTriggerableOnly. In reviewed 14.6.11 to 14.7.5, Cast returns false; Forward is not triggerable. Historical comments are not authoritative.");
             if (leaf === "triggeredActivityConsume") condition("Controls consumption on the triggered workflow, separately from this activity's consumption.");
             if (leaf === "triggeredActivityConfigure") condition("Controls the triggered workflow configuration dialog, separately from its resource consumption.");
         }
@@ -124,7 +126,7 @@ export function midiRulesFor(field, midi) {
                 dep("dae", "special durations that also end an applied status");
             }
         }
-        if (leaf === "rollMode") condition("MIDI 14.6.11 and 14.7.0 offer Foundry V14 message modes. Stored legacy values publicroll, gmroll, blindroll and selfroll remain valid; MIDI converts them when the sheet is shown or the roll is made.");
+        if (leaf === "rollMode") condition("MIDI 14.6.11 to 14.7.5 offer Foundry V14 message modes. Stored legacy values publicroll, gmroll, blindroll and selfroll remain valid; MIDI converts them when the sheet is shown or the roll is made.");
         if (/^otherActivity(Id|AsParentType|Uuid)$/.test(path)) {
             condition("otherActivityId is stored by the common mixin. The top-level otherActivityAsParentType control is specific to attack, save, check and utility.");
             condition("Targets must be another compatible activity: save, check, damage, heal or utility with otherActivityCompatible enabled; actor/item context and link resolution are required.");
@@ -155,7 +157,7 @@ export function midiRulesFor(field, midi) {
             behavior.dependencies.push({ setting: "midi-qol.ConfigSettings.autoFastForward / gmAutoFastForward", requiredFor: "default roll policy" });
         }
         if (leaf === "confirmTargets") {
-            condition("forcedTargetConfirmation takes precedence over the stored confirmTargets value. Cast and Forward force never in 14.6.11 and 14.7.0.");
+            condition("forcedTargetConfirmation takes precedence over the stored confirmTargets value. Cast and Forward force never in 14.6.11 to 14.7.5.");
             if (["cast", "forward"].includes(field.type)) sheet.options = [options(["never"], SOURCE + ":forcedTargetConfirmation")];
             behavior.dependencies.push({ setting: "midi-qol.TargetConfirmation", requiredFor: "default confirmation policy" });
         }

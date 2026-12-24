@@ -38,6 +38,9 @@ test("Renamed fixture recovery requires an exact run and a canonical current-wor
   add("unmarked",{flag:false});
   assert.equal(api.getFixtureCounts().total,0);
   assert.deepEqual(Array.from(api.getFixtureCounts("run-a").itemIds),["renamed"]);
-  assert.equal((await api.cleanupItemImporterFixtures({confirmMutation:true,runId:"run-a"})).deleted,1);
+  const result=await api.cleanupItemImporterFixtures({confirmMutation:true,runId:"run-a"});
+  assert.equal(result.deleted,1);
+  assert.equal(result.unresolved,2);
+  assert.equal(result.success,false);
   assert.deepEqual([...items.keys()],["other-run","other-world","bad-marker","unmarked"]);
 });

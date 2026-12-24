@@ -1,9 +1,9 @@
 import { cloneExplicit, applyExplicitSource, isMapping } from "./explicitYamlFields.js";
 
 /** Reviewed authored storage, not execution. Shared by the independent importers. */
-// MIDI-QOL 14.7.0 runs on dnd5e 6.1 only; its authored fields equal 14.6.11's, reviewed on dnd5e 6.0.6
-// (fieldCatalogMidiRules.js lists both runtimes). DAE 14.6.10 changed no authored flag or choice.
-export const AUTOMATION_REVIEW = Object.freeze({ foundry: "14.370", system: "6.1.0", midi: "14.7.0", dae: "14.6.10" });
+// MIDI-QOL 14.7 runs on dnd5e 6.1 only; its authored fields equal 14.6.11's, reviewed on dnd5e 6.0.6
+// (fieldCatalogMidiRules.js lists the runtimes). DAE 14.6.10 to 14.6.14 changed no authored flag or choice.
+export const AUTOMATION_REVIEW = Object.freeze({ foundry: "14.371", system: "6.1.2", midi: "14.7.5", dae: "14.6.14" });
 const string = { kind: "string" }, boolean = { kind: "boolean" }, number = { kind: "number" };
 const nullable = spec => ({ ...spec, nullable: true });
 const choice = (...choices) => ({ kind: typeof choices[0], choices });

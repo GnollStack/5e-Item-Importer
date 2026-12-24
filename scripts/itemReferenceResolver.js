@@ -8,7 +8,7 @@
  * reference resolves. Nothing here depends on the Activity Importer.
  */
 
-import { collectCandidates, matchScore, normalizeName, packSourceLabel, pickReference, readReferenceOptions, searchReferences } from "./referenceLinking.js";
+import { canReadReference, collectCandidates, matchScore, normalizeName, packSourceLabel, pickReference, readReferenceOptions, searchReferences } from "./referenceLinking.js";
 
 const MODULE_ID = "5e-item-importer";
 
@@ -238,7 +238,7 @@ async function inspectUuid(uuid, reference, destination) {
   if (typeof uuid !== "string" || !uuid.trim()) return invalid("A document UUID is required.");
   let document = null;
   try { document = (await globalThis.fromUuid?.(uuid.trim())) ?? null; } catch { document = null; }
-  if (!document) return invalid(`"${uuid}" does not resolve to a document in this world.`);
+  if (!canReadReference(document)) return invalid(`"${uuid}" does not resolve to a document in this world.`);
   const expected = reference.query?.documentName ?? "Item";
   if (document.documentName !== expected) {
     return invalid(`"${document.name ?? uuid}" is ${withArticle(document.documentName)}; ${reference.label} needs ${withArticle(expected)}.`);

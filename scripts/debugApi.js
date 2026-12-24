@@ -5,6 +5,7 @@
  * stay read-only; mutating fixture automation is separately gated.
  */
 
+import { createClientCollector, checksPassed, runIdentifiedSmoke } from "./diagnosticsControls.js";
 import { MODULE_ID, MODULE_NAME, MODULE_TITLE, getPacks, isPhysicalItemType } from "./itemConfig.js";
 import { ItemUtils } from "./itemUtils.js";
 import { createFieldCatalogService } from "./fieldCatalogService.js";
@@ -26,8 +27,6 @@ const fieldCatalog = createFieldCatalogService({ provider: "5e-item-importer", d
     extend: catalog => extendMidiCatalog(catalog, "5e-item-importer"), decorateExtensions: decorateMidiCatalogFields });
 
 const SOCKET_CHANNEL = `module.${MODULE_ID}`;
-const SOCKET_REQUEST = "diagnostics.collect.request";
-const SOCKET_RESPONSE = "diagnostics.collect.response";
 const READ_ONLY_ACTIONS = [
     "getFieldCatalog",
     "getFieldDetails",
@@ -48,8 +47,8 @@ const READ_ONLY_ACTIONS = [
 const MUTATING_ACTIONS = ["runAutomation", "cleanupFixtures"];
 const ACTION_NAMES = [...READ_ONLY_ACTIONS, ...MUTATING_ACTIONS];
 const COMPATIBILITY_TARGETS = Object.freeze({
-    foundry: Object.freeze({ minimum: "14.367", verified: "14.370" }),
-    dnd5e: Object.freeze({ minimum: "6.0.6", verified: "6.1.1" })
+    foundry: Object.freeze({ minimum: "14.367", verified: "14.371" }),
+    dnd5e: Object.freeze({ minimum: "6.0.6", verified: "6.1.2" })
 });
 const SETTINGS_SCHEMA = Object.freeze({
     debug: { type: "boolean" },
@@ -90,6 +89,7 @@ const MODULE_ASSETS = Object.freeze([
     "scripts/itemWindow.js",
     "scripts/itemConfig.js",
     "scripts/debugApi.js",
+    "scripts/diagnosticsControls.js",
     "scripts/fieldCatalogCore.js",
     "scripts/fieldCatalogService.js",
     "scripts/fieldCatalogMidi.js",
@@ -115,8 +115,9 @@ const MODULE_ASSETS = Object.freeze([
     "styles/item-comparison.css"
 ]);
 
-const pendingClientCollections = new Map();
-let socketListenerRegistered = false;
+const clientCollector = createClientCollector({
+    moduleId: MODULE_ID, getSetting, getAvailability, summarizeUser, createClientSnapshot
+});
 
 function getSetting(key, fallback = null) {
     try {
@@ -128,7 +129,7 @@ function getSetting(key, fallback = null) {
 
 function getAvailability() {
     const gates = {
-        activeGMUser: Boolean(game.user?.isGM && game.user?.active !== false),
+        activeGMUser: Boolean(game.user?.isGM && game.user?.active === true),
         debugLogging: getSetting("debug", false) === true,
         enableMcpDiagnostics: getSetting("enableMcpDiagnostics", false) === true,
         mutationEnabled: getSetting("enableMcpDiagnostics", false) === true,
@@ -627,60 +628,13 @@ function withRefreshGate(action, args, fn) {
 }
 
 function registerSocketListener() {
-    if (socketListenerRegistered || !game.socket?.on) return false;
-
-    game.socket.on(SOCKET_CHANNEL, async (payload) => {
-        if (!payload || payload.moduleId !== MODULE_ID) return;
-
-        if (payload.type === SOCKET_REQUEST) {
-            await handleClientDiagnosticsRequest(payload);
-            return;
-        }
-
-        if (payload.type === SOCKET_RESPONSE) {
-            handleClientDiagnosticsResponse(payload);
-        }
-    });
-
-    socketListenerRegistered = true;
-    return true;
-}
-
-function scheduleSocketListener() {
-    if (registerSocketListener()) return;
-    if (typeof Hooks !== "undefined") {
-        Hooks.once("ready", registerSocketListener);
-    }
-}
-
-async function handleClientDiagnosticsRequest(payload) {
-    if (!payload.requestId || !payload.requesterId || payload.requesterId === game.user?.id) return;
-    if (getSetting("enableMcpDiagnostics", false) !== true) return;
-    if (!resolveActiveGMSender(payload.requesterId)) return;
-
-    game.socket.emit(SOCKET_CHANNEL, {
-        moduleId: MODULE_ID,
-        type: SOCKET_RESPONSE,
-        requestId: payload.requestId,
-        requesterId: payload.requesterId,
-        responderId: game.user?.id ?? null,
-        snapshot: createClientSnapshot({ requestId: payload.requestId })
-    });
-}
-
-function handleClientDiagnosticsResponse(payload) {
-    if (!payload.requestId || payload.requesterId !== game.user?.id) return;
-    const pending = pendingClientCollections.get(payload.requestId);
-    if (!pending || !payload.responderId || !pending.expectedUserIds.has(payload.responderId)) return;
-
-    pending.responses.set(payload.responderId, toPlainObject(payload.snapshot));
-    if (pending.responses.size >= pending.expectedUserIds.size) {
-        pending.resolve();
+    if (!clientCollector.register(game.socket) && typeof Hooks !== "undefined") {
+        Hooks.once("ready", () => clientCollector.register(game.socket));
     }
 }
 
 export function createDiagnosticsApi({ parse, openWindow }) {
-    scheduleSocketListener();
+    registerSocketListener();
 
     const actions = {
         getFieldCatalog(input = {}) { return withGate("getFieldCatalog", () => fieldCatalog.getFieldCatalog(input)); },
@@ -776,7 +730,7 @@ export function createDiagnosticsApi({ parse, openWindow }) {
                 let manifest = null;
 
                 for (const path of MODULE_ASSETS.slice(0, maxChecks)) {
-                    const url = `modules/${MODULE_ID}/${path}`;
+                    const url = `modules/${MODULE_ID}/${path}#foundry-mcp-asset-check`;
                     let ok = false;
                     let status = null;
                     try {
@@ -816,68 +770,13 @@ export function createDiagnosticsApi({ parse, openWindow }) {
         },
 
         async collectClientDiagnostics(input = {}) {
-            return withGate("collectClientDiagnostics", async () => {
-                const timeoutMs = normalizeTimeout(input.timeoutMs, 3000, 500, 10000);
-                const includeSelf = input.includeSelf !== false;
-                const requestId = ItemUtils.randomID();
-                const activeUsers = collectionValues(game.users).filter(user => user?.active !== false);
-                const expectedUserIds = new Set(activeUsers
-                    .filter(user => user.id !== game.user?.id)
-                    .map(user => user.id));
-                const responses = new Map();
-
-                if (includeSelf && game.user?.id) {
-                    responses.set(game.user.id, createClientSnapshot({ requestId }));
-                }
-
-                const pending = {
-                    responses,
-                    expectedUserIds,
-                    resolve: null
-                };
-                const promise = new Promise(resolve => {
-                    pending.resolve = resolve;
-                });
-                pendingClientCollections.set(requestId, pending);
-
-                game.socket?.emit?.(SOCKET_CHANNEL, {
-                    moduleId: MODULE_ID,
-                    type: SOCKET_REQUEST,
-                    requestId,
-                    requesterId: game.user?.id ?? null
-                });
-
-                try {
-                    await Promise.race([promise, wait(timeoutMs)]);
-                } finally {
-                    pendingClientCollections.delete(requestId);
-                }
-
-                const clients = Array.from(responses.values());
-                const respondedUserIds = new Set(clients.map(client => client.user?.id).filter(Boolean));
-                const missingActiveUsers = activeUsers
-                    .filter(user => !respondedUserIds.has(user.id))
-                    .map(summarizeUser);
-
-                return {
-                    success: true,
-                    available: true,
-                    requestId,
-                    timeoutMs,
-                    includeSelf,
-                    responded: clients.length,
-                    activeUsers: activeUsers.map(summarizeUser),
-                    missingActiveUsers,
-                    clients
-                };
-            });
+            return withGate("collectClientDiagnostics", () => clientCollector.collect(input));
         },
 
         async runSmokeTests(input = {}) {
-            return withGate("runSmokeTests", async () => {
+            return withGate("runSmokeTests", () => runIdentifiedSmoke(MODULE_ID, input, async requestedSuite => {
                 const tests = [];
                 const beforeCounts = getWorldDocumentCounts();
-                const requestedSuite = ["full", "catalog", "native"].includes(input.suite) ? input.suite : "runtime";
 
                 record(tests, "diagnostics action allowlist matches contract", () => {
                     const actual = Object.keys(game.modules.get(MODULE_NAME)?.api?.diagnostics?.actions ?? {}).sort();
@@ -943,7 +842,7 @@ export function createDiagnosticsApi({ parse, openWindow }) {
                     available: true,
                     ...structured,
                     suite: requestedSuite,
-                    success: structured.success === true && failed.length === 0,
+                    success: checksPassed(structured) && failed.length === 0,
                     passed: combinedTests.length - failed.length,
                     failed: failed.length,
                     tests: combinedTests,
@@ -952,7 +851,7 @@ export function createDiagnosticsApi({ parse, openWindow }) {
                         after: afterCounts
                     }
                 };
-            });
+            }));
         },
 
         refreshClient(input = {}) {
@@ -1230,7 +1129,7 @@ function summarizeRuntime() {
         },
         sockets: {
             channel: SOCKET_CHANNEL,
-            listenerRegistered: socketListenerRegistered
+            listenerRegistered: clientCollector.registered
         }
     };
 }
@@ -1275,16 +1174,10 @@ function summarizeUser(user) {
     return {
         id: user.id,
         name: user.name,
-        active: user.active !== false,
+        active: user.active === true,
         isGM: Boolean(user.isGM),
         role: user.role ?? null
     };
-}
-
-function resolveActiveGMSender(userId) {
-    const user = game.users?.get?.(userId);
-    if (!user?.isGM || user.active === false) return null;
-    return user;
 }
 
 function issue(code, message, details = null) {
@@ -1370,19 +1263,4 @@ function record(tests, name, fn) {
             error: error instanceof Error ? error.message : String(error)
         });
     }
-}
-
-function normalizeTimeout(value, fallback, min, max) {
-    const num = Number(value);
-    if (!Number.isFinite(num)) return fallback;
-    return Math.max(min, Math.min(Math.floor(num), max));
-}
-
-function wait(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
-}
-
-function toPlainObject(value) {
-    if (!value || typeof value !== "object") return value;
-    return JSON.parse(JSON.stringify(value));
 }

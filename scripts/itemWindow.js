@@ -310,6 +310,9 @@ export class ItemWindow extends HandlebarsApplicationMixin(ApplicationV2) {
 
     // Parse on blur
     input.addEventListener("blur", () => {
+      // Input edits already invalidate the preview. Replacing it on blur
+      // would detach the button between trusted mousedown and click.
+      if (this.currentParseResult) return;
       if (game.settings.get(MODULE_NAME, "autoParse") && input.value.trim()) {
         if (this.parseTimeout) {
           clearTimeout(this.parseTimeout);

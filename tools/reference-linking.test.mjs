@@ -270,3 +270,39 @@ test("the active GM copies the setting to the other importer once", () => {
     const inactive = fakeGame({ settings: { [key]: "world" }, modules: { "5e-item-importer": { active: false } } });
     assert.equal(mirrorReferenceRules("5e-activity-importer", "2014", inactive), false);
 });
+
+test("search restores the launching field after cancellation or rerender without taking focus from another window", async t => {
+    const { openSearchWindow } = await import("../scripts/ui/referencePicker.js");
+    const previous = { foundry: globalThis.foundry, document: globalThis.document };
+    t.after(() => Object.assign(globalThis, previous));
+    globalThis.foundry = { applications: { api: { ApplicationV2: class { render() {} } } } };
+    const doc = globalThis.document = { documentElement: { clientWidth: 960, clientHeight: 600 }, body: {} };
+    let focus = 0;
+    const owner = { isConnected: true, ownerDocument: doc, querySelectorAll: () => [other, replacement] };
+    const host = {
+        isConnected: true, closest: () => owner, getBoundingClientRect: () => ({ top: 440, left: 300, right: 630 }),
+        dataset: { resultIndex: "0", uuidField: "cast" },
+        querySelector: () => ({ focus: () => focus++ })
+    };
+    const other = { ...host, dataset: { ...host.dataset, resultIndex: "1" }, querySelector: () => ({ focus: () => assert.fail("Wrong result") }) };
+    const replacement = { ...host };
+    const close = () => {
+        const binding = { handlers: { prefix: "ai" } };
+        const app = openSearchWindow(host, binding);
+        app.element = { contains: () => false };
+        app._onClose({});
+        assert.equal(binding.window, null);
+    };
+    doc.activeElement = doc.body;
+    close();
+    assert.equal(focus, 1);
+    host.isConnected = false;
+    close();
+    assert.equal(focus, 2);
+    doc.activeElement = {};
+    close();
+    doc.activeElement = doc.body;
+    owner.querySelectorAll = () => [replacement, replacement];
+    close();
+    assert.equal(focus, 2);
+});

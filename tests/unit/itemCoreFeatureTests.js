@@ -804,6 +804,46 @@ export async function runItemCoreFeatureTests(options = {}) {
         && generated?.["5e-item-importer"]?.autoAnimationHint?.id,
       generated);
   }
+  // Automated Animations 8 has these menus; an entry with any other one throws when the Item is used.
+  const aaMenus = ["melee", "range", "ontoken", "templatefx"];
+  const flagsFor = (item, options = {}) => AutoAnimationsHandler.generateFlags(item, { checkAvailability: false, ...options })?.autoanimations ?? null;
+  const heal = { name: "Mending Word", type: "spell", spellSchool: "abj", pendingActivities: [{ key: "ACTIVITY_HEAL", rawData: {} }] };
+  const menus = [heal, ...aaItems, { name: "Ember Dart", type: "spell", damage: { type: "fire" } },
+    { name: "Plain Sword", type: "weapon", weaponType: "martialM", baseWeapon: "longsword", properties: [] }].map(item => flagsFor(item)?.menu);
+  record(results, "AutoAnimations flags only use menus the module has", menus.every(menu => aaMenus.includes(menu)), menus);
+  record(results, "AutoAnimations plays a healing hint on the token", flagsFor(heal)?.menu === "ontoken"
+    && flagsFor(heal).primary.video.animation === "curewounds", flagsFor(heal));
+  const area = (shape, damage) => ({ name: "Test Burst", type: "spell", area: { type: shape }, damage: { type: damage } });
+  const cone = flagsFor(area("cone", "cold"));
+  const activityLine = flagsFor({ name: "Test Breath", type: "equipment", pendingActivities: [{ key: "ACTIVITY_SAVE",
+    rawData: { ACTIVITY_SAVE: { TARGETS: { "Template Type": "line" }, SAVE_DAMAGE: { DAMAGE_PARTS: [{ "Damage Type": "lightning" }] } } } }] });
+  record(results, "AutoAnimations uses a template animation of the right shape for an area",
+    cone?.menu === "templatefx" && cone.primary.video.menuType === "cone" && activityLine?.menu === "templatefx" && activityLine.primary.video.menuType === "ray",
+    { cone, activityLine });
+  record(results, "AutoAnimations writes no range animation for an area without a match", flagsFor(area("cone", "force")) === null, flagsFor(area("cone", "force")));
+  const previousAnimations = globalThis.AutomatedAnimations;
+  try {
+    globalThis.AutomatedAnimations = { AutorecManager: { getAutorecEntries: () => ({
+      range: [{ label: "Ember Dart", menu: "range" }],
+      templatefx: [{ label: "Storm Ring", menu: "templatefx" }],
+      ontoken: [{ label: "Mend", menu: "ontoken", advanced: { excludedTerms: ["Greater"] } }, { label: "Bless", menu: "ontoken", advanced: { exactMatch: true } }]
+    }) } };
+    const recognized = {
+      exactName: flagsFor({ name: "Ember  dart", type: "spell", damage: { type: "fire" } }),
+      partOfName: flagsFor(heal),
+      excludedTerm: flagsFor({ ...heal, name: "Greater Mending" }),
+      exactOnly: flagsFor({ ...heal, name: "Blessing" }),
+      areaNeedsTemplateEntry: flagsFor({ ...area("cone", "cold"), name: "Ember Dart" }),
+      areaWithTemplateEntry: flagsFor({ ...area("sphere", "lightning"), name: "Storm Ring" }),
+      weapon: flagsFor({ name: "Ember Dart", type: "weapon", weaponType: "martialM", baseWeapon: "longsword", properties: [] })
+    };
+    record(results, "AutoAnimations flags yield to a name Automatic Recognition already knows",
+      recognized.exactName === null && recognized.partOfName === null && !!recognized.excludedTerm && !!recognized.exactOnly
+        && !!recognized.areaNeedsTemplateEntry && recognized.areaWithTemplateEntry === null && !!recognized.weapon, recognized);
+  } finally {
+    if (previousAnimations === undefined) Reflect.deleteProperty(globalThis, "AutomatedAnimations");
+    else globalThis.AutomatedAnimations = previousAnimations;
+  }
   const explicitCandidateFlags = buildAutoAnimationFlagsFromCandidate(
     { name: "Explicit AA" }, spellCandidates[0], { id: "00000000-0000-4000-8000-000000000000" }
   );

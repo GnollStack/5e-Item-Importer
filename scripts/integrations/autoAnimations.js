@@ -76,7 +76,48 @@ const THROWN_ANIMATION_CANDIDATES = {
   dart: [weaponVideo("range", "dart"), weaponVideo("range", "dagger"), RANGE_ARROW],
 };
 
+/**
+ * Automated Animations menus by database section. It has no "static" menu: those videos play "On Token",
+ * and an entry with an unknown menu throws when the Item is used.
+ */
+const MENU_BY_SECTION = Object.freeze({ melee: "melee", range: "range", static: "ontoken", templatefx: "templatefx" });
+
 export class AutoAnimationsHandler {
+  /** The Automated Animations menu a video belongs to, or null when it has none. */
+  static getMenu(video) {
+    return MENU_BY_SECTION[video?.dbSection] ?? null;
+  }
+
+  /**
+   * True when Automated Animations' own Automatic Recognition already animates an Item of this name. Generated
+   * flags would replace that match, so they are left out. Follows its search: exact labels first, then the longest
+   * label the name contains. A placed area only uses a Template, Aura or Preset entry.
+   */
+  static isRecognizedByName(name, { hasArea = false } = {}) {
+    const rinse = value => String(value ?? "").replace(/\s+/g, "").toLowerCase();
+    const rinsed = rinse(name);
+    if (!rinsed) return false;
+    let menus;
+    try {
+      if (globalThis.game?.settings?.get?.("autoanimations", "disableAutoRec") === true) return false;
+      menus = globalThis.AutomatedAnimations?.AutorecManager?.getAutorecEntries?.();
+    } catch {
+      return false;
+    }
+    const search = names => {
+      const entries = names.flatMap(menu => Array.isArray(menus?.[menu]) ? menus[menu] : [])
+        .filter(entry => entry?.label)
+        .sort((a, b) => rinse(b.label).length - rinse(a.label).length);
+      return entries.find(entry => entry.advanced?.exactMatch && entry.label === name)
+        ?? entries.find(entry => !entry.advanced?.exactMatch && rinsed.includes(rinse(entry.label))
+          && !entry.advanced?.excludedTerms?.some(term => term && rinsed.includes(rinse(term))))
+        ?? null;
+    };
+    const match = search(["melee", "range", "ontoken", "templatefx", "aura", "preset"]);
+    if (!match) return false;
+    return hasArea && ["melee", "range", "ontoken"].includes(match.menu) ? !!search(["templatefx"]) : true;
+  }
+
   /**
    * Generate a UUID v4 ID for Auto Animations flags.
    *
@@ -205,6 +246,7 @@ export class AutoAnimationsHandler {
         ? options.minimumConfidence
         : 0.75;
       const preview = getAutoAnimationPreview(itemData, options);
+      if (preview.recognized) return null;
       const selected = preview.candidates.find((candidate) =>
         candidate.confidence >= minimumConfidence
           && (options.checkAvailability === false || this.isVideoAvailable(candidate.video))
@@ -237,7 +279,7 @@ export class AutoAnimationsHandler {
         isEnabled: true,
         isCustomized: true,
         fromAmmo: false,
-        menu: primaryVideo.dbSection,
+        menu: this.getMenu(primaryVideo),
 
         primary: {
           video: primaryVideo,
@@ -246,7 +288,8 @@ export class AutoAnimationsHandler {
             opacity: 1,
             size: 1,
             elevation: 1000,
-            isWait: false
+            isWait: false,
+            ...(primaryVideo.dbSection === "range" ? { isReturning } : {})
           }
         },
 
@@ -275,7 +318,8 @@ export class AutoAnimationsHandler {
 /** Convert an explicit semantic candidate to persistable AutoAnimations flags. */
 export function buildAutoAnimationFlagsFromCandidate(itemData, candidate, options = {}) {
   const video = candidate?.video;
-  if (!itemData || !video || !AutoAnimationsHandler.getVideoPath(video)) return null;
+  const menu = AutoAnimationsHandler.getMenu(video);
+  if (!itemData || !menu || !AutoAnimationsHandler.getVideoPath(video)) return null;
   return {
     autoanimations: {
       version: 5,
@@ -284,7 +328,7 @@ export function buildAutoAnimationFlagsFromCandidate(itemData, candidate, option
       isEnabled: options.isEnabled !== false,
       isCustomized: true,
       fromAmmo: false,
-      menu: video.dbSection,
+      menu,
       primary: {
         video: { ...video },
         sound: { enable: false },
@@ -293,6 +337,7 @@ export function buildAutoAnimationFlagsFromCandidate(itemData, candidate, option
           size: 1,
           elevation: 1000,
           isWait: false,
+          ...(candidate.primaryOptions ?? {}),
           ...(options.primaryOptions ?? {})
         }
       },
@@ -327,29 +372,84 @@ function semanticVideo(dbSection, menuType, animation, variant = "01", color = "
   return { dbSection, menuType, animation, variant, color, enableCustom: false };
 }
 
+// Every hint names a video that both the free and the Patreon JB2A library have in Automated Animations 8.0.10.
 const DAMAGE_ANIMATION_HINTS = {
-  acid: semanticVideo("range", "spell", "acid", "01", "green"),
+  acid: semanticVideo("range", "spell", "disintegrate", "01", "green"),
   cold: semanticVideo("range", "spell", "rayoffrost", "01", "blue"),
   fire: semanticVideo("range", "spell", "firebolt", "01", "orange"),
   force: semanticVideo("range", "spell", "magicmissile", "01", "purple"),
-  lightning: semanticVideo("range", "spell", "lightningbolt", "01", "blue"),
+  lightning: semanticVideo("range", "spell", "chainlightning", "primary", "blue"),
   necrotic: semanticVideo("range", "spell", "eldritchblast", "01", "purple"),
-  poison: semanticVideo("range", "spell", "poison", "01", "green"),
-  psychic: semanticVideo("static", "spell", "mindsliver", "01", "purple"),
-  radiant: semanticVideo("range", "spell", "guidingbolt", "01", "yellow"),
-  thunder: semanticVideo("static", "spell", "thunderwave", "01", "blue")
+  poison: semanticVideo("static", "conditions", "poison", "02", "darkgreen"),
+  psychic: semanticVideo("static", "conditions", "horror", "02", "purple"),
+  radiant: semanticVideo("range", "spell", "guidingbolt", "01", "yellowblue"),
+  thunder: semanticVideo("static", "spell", "shatter", "01", "blue")
 };
 
-const SPELL_SCHOOL_HINTS = {
-  abj: semanticVideo("static", "spell", "shield", "01", "blue"),
-  con: semanticVideo("static", "spell", "portal", "01", "blue"),
-  div: semanticVideo("static", "spell", "detectmagic", "01", "blue"),
-  enc: semanticVideo("static", "spell", "charm", "01", "pink"),
-  evo: semanticVideo("range", "spell", "magicmissile", "01", "purple"),
-  ill: semanticVideo("static", "spell", "illusion", "01", "purple"),
-  nec: semanticVideo("range", "spell", "eldritchblast", "01", "green"),
-  trs: semanticVideo("static", "spell", "transmutation", "01", "blue")
+/** Template videos by the shape Automated Animations uses, then by damage type. A gap means no generated flags. */
+const AREA_ANIMATION_HINTS = {
+  circle: {
+    cold: semanticVideo("templatefx", "circle", "snowflake", "01", "whiteblue"),
+    fire: semanticVideo("templatefx", "circle", "fireball", "explode", "orange"),
+    force: semanticVideo("templatefx", "circle", "explosion", "01", "blue"),
+    lightning: semanticVideo("templatefx", "circle", "calllightning", "01", "blue"),
+    necrotic: semanticVideo("templatefx", "circle", "skull", "01", "purple"),
+    poison: semanticVideo("templatefx", "circle", "poison", "01", "darkgreen"),
+    psychic: semanticVideo("templatefx", "circle", "horror", "01", "purple"),
+    radiant: semanticVideo("templatefx", "circle", "explosion", "01", "yellowblue"),
+    thunder: semanticVideo("templatefx", "circle", "shatter", "01", "blue")
+  },
+  cone: {
+    cold: semanticVideo("templatefx", "cone", "coneofcold", "01", "blue"),
+    fire: semanticVideo("templatefx", "cone", "burninghands", "01", "orange"),
+    poison: semanticVideo("templatefx", "cone", "breathweapon", "poison", "green")
+  },
+  ray: {
+    acid: semanticVideo("templatefx", "ray", "breathweapon", "acid", "green"),
+    fire: semanticVideo("templatefx", "ray", "breathweapon", "fire", "orange"),
+    lightning: semanticVideo("templatefx", "ray", "lightningbolt", "01", "blue")
+  },
+  square: {
+    cold: semanticVideo("templatefx", "square", "snowflakes", "01", "blue"),
+    necrotic: semanticVideo("templatefx", "square", "skull", "01", "purple"),
+    poison: semanticVideo("templatefx", "square", "poison", "01", "darkgreen"),
+    psychic: semanticVideo("templatefx", "square", "horror", "01", "purple"),
+    thunder: semanticVideo("templatefx", "square", "thunderwave", "mid", "blue")
+  }
 };
+
+/** dnd5e area types to the template shapes above. */
+const AREA_SHAPES = {
+  circle: "circle", cylinder: "circle", radius: "circle", ring: "circle", sphere: "circle",
+  cone: "cone", line: "ray", wall: "ray", cube: "square", square: "square"
+};
+
+const ON_CASTER = Object.freeze({ playOn: "source" });
+const HEALING_VIDEO = semanticVideo("static", "spell", "curewounds", "01", "blue");
+const TELEPORT_VIDEO = semanticVideo("static", "spell", "mistystep", "01", "blue");
+const PROTECTION_VIDEO = semanticVideo("static", "shieldspell", "complete", "01", "blue");
+const SPARKLE_VIDEO = semanticVideo("static", "energy", "sparkles", "01", "blue");
+const PULSE_VIDEO = semanticVideo("static", "generic", "outpulse", "01", "whiteblue");
+
+const SPELL_SCHOOL_HINTS = {
+  abj: semanticVideo("static", "magicsign", "abjuration", "02", "blue"),
+  con: semanticVideo("static", "magicsign", "conjuration", "02", "yellow"),
+  div: semanticVideo("static", "magicsign", "divination", "02", "blue"),
+  enc: semanticVideo("static", "magicsign", "enchantment", "02", "pink"),
+  evo: semanticVideo("static", "magicsign", "evocation", "02", "red"),
+  ill: semanticVideo("static", "magicsign", "illusion", "02", "purple"),
+  nec: semanticVideo("static", "magicsign", "necromancy", "02", "green"),
+  trs: semanticVideo("static", "magicsign", "transmutation", "02", "yellow")
+};
+
+/** Every video a hint can name, so a live check can look each one up in the installed library. */
+export function animationHintVideos() {
+  return [
+    ...Object.values(DAMAGE_ANIMATION_HINTS), ...Object.values(SPELL_SCHOOL_HINTS),
+    ...Object.values(AREA_ANIMATION_HINTS).flatMap(shape => Object.values(shape)),
+    HEALING_VIDEO, TELEPORT_VIDEO, PROTECTION_VIDEO, SPARKLE_VIDEO, PULSE_VIDEO
+  ].map(video => ({ ...video }));
+}
 
 function values(value) {
   if (!value) return [];
@@ -407,6 +507,17 @@ function activityKinds(item, options) {
   return [...kinds].sort();
 }
 
+/** Shape of the Item's first area: "circle", "cone", "ray", "square", "other" for an unknown one, or null. */
+function areaShape(item, options) {
+  const types = [
+    item?.area?.type,
+    item?.system?.target?.template?.type,
+    ...(options.activities ?? item?.pendingActivities ?? []).map(entry => entry?.rawData?.[entry.key]?.TARGETS?.["Template Type"]),
+    ...values(item?.system?.activities).map(activity => activity?.target?.template?.type)
+  ].map(type => String(type ?? "").trim().toLowerCase()).filter(type => type && type !== "n/a" && type !== "none");
+  return types.length ? AREA_SHAPES[types[0]] ?? "other" : null;
+}
+
 function addCandidate(output, candidate) {
   if (!candidate?.video) return;
   const path = AutoAnimationsHandler.getVideoPath(candidate.video);
@@ -418,21 +529,22 @@ function addCandidate(output, candidate) {
 function nameHints(item, output) {
   const name = String(item?.name ?? "").toLowerCase();
   const rules = [
-    [/\b(?:heal|healing|cure|restoration)\b/, "healing", semanticVideo("static", "spell", "curewounds", "01", "blue")],
-    [/\b(?:teleport|portal|dimension|misty)\b/, "teleportation", semanticVideo("static", "spell", "portal", "01", "blue")],
-    [/\b(?:shield|barrier|ward|protection)\b/, "protection", semanticVideo("static", "spell", "shield", "01", "blue")],
+    [/\b(?:heal|healing|cure|restoration)\b/, "healing", HEALING_VIDEO],
+    [/\b(?:teleport|portal|dimension|misty)\b/, "teleportation", TELEPORT_VIDEO, ON_CASTER],
+    [/\b(?:shield|barrier|ward|protection)\b/, "protection", PROTECTION_VIDEO],
     [/\b(?:fire|flame|burning|ember)\b/, "fire wording", DAMAGE_ANIMATION_HINTS.fire],
     [/\b(?:cold|frost|ice|winter)\b/, "cold wording", DAMAGE_ANIMATION_HINTS.cold],
     [/\b(?:lightning|storm|thunder|shock)\b/, "lightning wording", DAMAGE_ANIMATION_HINTS.lightning],
     [/\b(?:poison|venom|toxin)\b/, "poison wording", DAMAGE_ANIMATION_HINTS.poison]
   ];
-  for (const [pattern, reason, video] of rules) {
+  for (const [pattern, reason, video, primaryOptions] of rules) {
     if (pattern.test(name)) addCandidate(output, {
       id: `name-${reason.replace(/\s+/g, "-")}`,
       label: `${item.name}: ${reason}`,
       confidence: 0.82,
       reason: `Item name contains ${reason}.`,
-      video
+      video,
+      primaryOptions
     });
   }
 }
@@ -447,6 +559,7 @@ export function getAutoAnimationCandidates(item, options = {}) {
   const type = String(item.type ?? "").toLowerCase();
   const damageTypes = extractDamageTypes(item);
   const kinds = activityKinds(item, options);
+  const area = type === "weapon" ? null : areaShape(item, options);
 
   if (type === "weapon") {
     const primary = AutoAnimationsHandler.resolvePrimaryVideo(item);
@@ -470,6 +583,14 @@ export function getAutoAnimationCandidates(item, options = {}) {
   }
 
   for (const damageType of damageTypes) {
+    const areaVideo = AREA_ANIMATION_HINTS[area]?.[damageType];
+    if (areaVideo) addCandidate(output, {
+      id: `area-${area}-${damageType}`,
+      label: `${item.name ?? "Item"}: ${damageType} area`,
+      confidence: 0.97,
+      reason: `Detected ${damageType} damage in an area.`,
+      video: areaVideo
+    });
     const video = DAMAGE_ANIMATION_HINTS[damageType];
     if (video) addCandidate(output, {
       id: `damage-${damageType}`,
@@ -485,14 +606,14 @@ export function getAutoAnimationCandidates(item, options = {}) {
     label: `${item.name ?? "Item"}: healing`,
     confidence: 0.96,
     reason: "An inline healing activity is present.",
-    video: semanticVideo("static", "spell", "curewounds", "01", "blue")
+    video: HEALING_VIDEO
   });
   if (kinds.includes("save") && damageTypes.length === 0) addCandidate(output, {
     id: "activity-save",
     label: `${item.name ?? "Item"}: saving throw`,
     confidence: 0.8,
     reason: "An inline saving-throw activity is present.",
-    video: semanticVideo("static", "spell", "magiccircle", "01", "blue")
+    video: PULSE_VIDEO
   });
 
   if (type === "spell") {
@@ -502,24 +623,26 @@ export function getAutoAnimationCandidates(item, options = {}) {
       label: `${item.name ?? "Spell"}: school`,
       confidence: damageTypes.length ? 0.72 : 0.84,
       reason: `Fallback based on ${school || "unknown"} spell school.`,
-      video: SPELL_SCHOOL_HINTS[school]
+      video: SPELL_SCHOOL_HINTS[school],
+      primaryOptions: ON_CASTER
     });
   } else if (type === "consumable") {
     const subtype = String(item.consumableType ?? item.system?.type?.value ?? "").toLowerCase();
     const videos = {
-      potion: semanticVideo("static", "spell", "curewounds", "01", "blue"),
+      potion: HEALING_VIDEO,
       poison: DAMAGE_ANIMATION_HINTS.poison,
       ammo: RANGE_ARROW,
-      scroll: semanticVideo("static", "spell", "magiccircle", "01", "blue"),
+      scroll: SPELL_SCHOOL_HINTS.abj,
       wand: semanticVideo("range", "spell", "magicmissile", "01", "purple"),
-      rod: semanticVideo("static", "spell", "magiccircle", "01", "purple")
+      rod: SPELL_SCHOOL_HINTS.abj
     };
     if (videos[subtype]) addCandidate(output, {
       id: `consumable-${subtype}`,
       label: `${item.name ?? "Consumable"}: ${subtype}`,
       confidence: 0.76,
       reason: `Fallback based on consumable type ${subtype}.`,
-      video: videos[subtype]
+      video: videos[subtype],
+      primaryOptions: ["scroll", "rod"].includes(subtype) ? ON_CASTER : undefined
     });
   } else if (type === "tool") {
     addCandidate(output, {
@@ -527,15 +650,16 @@ export function getAutoAnimationCandidates(item, options = {}) {
       label: `${item.name ?? "Tool"}: utility`,
       confidence: kinds.includes("utility") ? 0.82 : 0.65,
       reason: kinds.includes("utility") ? "An inline utility activity is present." : "Generic tool-use fallback.",
-      video: semanticVideo("static", "generic", "sparkle", "01", "blue")
+      video: SPARKLE_VIDEO,
+      primaryOptions: ON_CASTER
     });
   } else if (type === "equipment") {
     const subtype = String(item.armorType ?? item.system?.type?.value ?? "").toLowerCase();
     const video = subtype === "shield"
-      ? semanticVideo("static", "spell", "shield", "01", "blue")
+      ? PROTECTION_VIDEO
       : ["wand", "rod"].includes(subtype)
         ? semanticVideo("range", "spell", "magicmissile", "01", "purple")
-        : semanticVideo("static", "generic", "sparkle", "01", "white");
+        : SPARKLE_VIDEO;
     addCandidate(output, {
       id: `equipment-${subtype || "generic"}`,
       label: `${item.name ?? "Equipment"}: activation`,
@@ -543,12 +667,15 @@ export function getAutoAnimationCandidates(item, options = {}) {
         ? 0.8
         : kinds.length ? 0.78 : 0.62,
       reason: kinds.length ? `Equipment has ${kinds.join("/")} automation.` : `Fallback based on equipment type ${subtype || "generic"}.`,
-      video
+      video,
+      primaryOptions: video.dbSection === "static" ? ON_CASTER : undefined
     });
   }
 
   nameHints(item, output);
-  return output.sort((a, b) =>
+  // A range video needs a target, which a placed area may not have. Leave those Items to Automatic Recognition.
+  const usable = area ? output.filter(candidate => !["melee", "range"].includes(candidate.video.dbSection)) : output;
+  return usable.sort((a, b) =>
     b.confidence - a.confidence || a.id.localeCompare(b.id) || String(a.path).localeCompare(String(b.path))
   );
 }
@@ -557,11 +684,15 @@ export function getAutoAnimationCandidates(item, options = {}) {
 export function getAutoAnimationPreview(item, options = {}) {
   const candidates = getAutoAnimationCandidates(item, options);
   const checkAvailability = options.checkAvailability !== false;
-  const selected = candidates.find((candidate) =>
+  // Weapons keep their base-weapon animation. Anything else yields to a name Automated Animations already knows.
+  const recognized = String(item?.type ?? "").toLowerCase() !== "weapon"
+    && AutoAnimationsHandler.isRecognizedByName(item?.name, { hasArea: !!areaShape(item ?? {}, options) });
+  const selected = recognized ? null : candidates.find((candidate) =>
     !checkAvailability || AutoAnimationsHandler.isVideoAvailable(candidate.video)
   ) ?? (!checkAvailability || !AutoAnimationsHandler.hasAvailabilityApi() ? candidates[0] ?? null : null);
   return {
     supported: candidates.length > 0,
+    recognized,
     selected,
     candidates,
     activityAware: activityKinds(item, options).length > 0

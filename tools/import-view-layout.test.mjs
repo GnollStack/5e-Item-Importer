@@ -77,3 +77,24 @@ test("A failed settings write restores preferences already changed", async () =>
     await assert.rejects(restoreImportSettingDefaults("importer", "ii", settings), /Storage unavailable/);
     assert.ok(Object.values(values).every(value => value === false));
 });
+
+test("Tab and Shift+Tab on summaries stay in the form without canceling native traversal", () => {
+    let onKey, signal;
+    const container = { ...root, addEventListener(type, listener, options) {
+        if (type === "keydown") { onKey = listener; signal = options.signal; }
+    } };
+    const layout = new ImportViewLayout(container, {
+        moduleId: "importer", prefix: "ii", userId: "user", worldId: "world", storage: createStorage()
+    });
+    for (const [key, tagName, shiftKey, expected] of [
+        ["Tab", "SUMMARY", false, true], ["Tab", "SUMMARY", true, true],
+        ["Escape", "SUMMARY", false, false], ["Tab", "INPUT", false, false]
+    ]) {
+        let stopped = false;
+        onKey({ key, shiftKey, target: { tagName }, stopPropagation() { stopped = true; },
+            preventDefault() { assert.fail("Native navigation was cancelled"); } });
+        assert.equal(stopped, expected);
+    }
+    layout.destroy();
+    assert.equal(signal.aborted, true);
+});

@@ -47,6 +47,8 @@ function stubWorld() {
     { documentName: "Item", collection: "dnd5e.feats24", metadata: dnd5e("Feats", "modern"), index: [alertFeat].map(indexOf) },
     { documentName: "ActiveEffect", collection: "world.effects", metadata: { label: "Effects" }, index: [{ _id: "effect0000000001", uuid: effect.uuid, name: effect.name, type: effect.type }] }
   ];
+  // Foundry's CompendiumCollection#visible is always a boolean, and a direct UUID needs a visible pack.
+  for (const pack of packs) pack.visible = true;
   packs.get = collection => packs.find(pack => pack.collection === collection) ?? null;
   return { documents, items: [worldShield, bag], packs, actor, worldShield, packShield, alarm, alertFeat, bag, actorBag, embeddedAlarm, effect, packMageArmor, homebrewMageArmor, fireBolt2024, fireBolt2014 };
 }

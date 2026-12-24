@@ -1,0 +1,283 @@
+{
+  "name": "item-owner-preview",
+  "module": "5e-item-importer",
+  "clients": [
+    {
+      "as": "gm"
+    },
+    {
+      "as": "player",
+      "mode": "real-gpu",
+      "viewport": {
+        "width": 1600,
+        "height": 1000
+      }
+    }
+  ],
+  "requires": {
+    "bridgeBuild": true,
+    "modules": [
+      "5e-item-importer"
+    ],
+    "roles": {
+      "gm": 4,
+      "player": 1
+    }
+  },
+  "steps": [
+    {
+      "on": "player",
+      "name": "Require an idle directory, Chat, automatic preview and no prior window",
+      "saveAs": "initial",
+      "evaluate": {
+        "code": "const root=document.querySelector(args.win+\", .ai-refpick-window, dialog[open]\");return {ok:!root&&!!document.querySelector(\"#chat.active\")&&game.settings.get(args.moduleId,\"autoParse\")===true&&game.user.hasPermission(\"ITEM_CREATE\")===args.gm};",
+        "args": {
+          "moduleId": "5e-item-importer",
+          "win": "#ii-window",
+          "gm": false
+        },
+        "expect": {
+          "equals": true
+        },
+        "path": "ok"
+      }
+    },
+    {
+      "on": "player",
+      "name": "Open the Items directory",
+      "input": {
+        "actions": [
+          {
+            "type": "click",
+            "target": {
+              "selector": "#sidebar-tabs [data-tab=\"items\"]"
+            }
+          }
+        ],
+        "verify": {
+          "op": "element",
+          "selector": "#items .ii-directory-btn",
+          "count": {
+            "equals": 1
+          }
+        }
+      }
+    },
+    {
+      "on": "player",
+      "name": "Open through native directory controls",
+      "input": {
+        "actions": [
+          {
+            "type": "click",
+            "target": {
+              "selector": "#items .ii-directory-btn"
+            }
+          }
+        ],
+        "verify": {
+          "op": "element",
+          "selector": "#ii-input",
+          "count": {
+            "equals": 1
+          }
+        }
+      }
+    },
+    {
+      "on": "player",
+      "name": "A player without creation permission may target an owned Actor only",
+      "evaluate": {
+        "code": "const d=document.querySelector(\"#ii-destination-kind\"),a=document.querySelector(\"#ii-actor-select\");return {ok:d?.value===\"actor\" && [...d.options].filter(o=>!o.disabled).length===1 && a.options.length>0 && [...a.options].every(o=>game.actors.get(o.value.split(\".\").at(-1))?.canUserModify(game.user,\"update\")===true)};",
+        "path": "ok",
+        "expect": {
+          "equals": true
+        }
+      }
+    },
+    {
+      "on": "player",
+      "name": "Type the example into the focused source",
+      "input": {
+        "actions": [
+          {
+            "type": "click",
+            "target": {
+              "selector": "#ii-input"
+            }
+          },
+          {
+            "type": "type",
+            "text": "SCHEMA_VERSION: 7\nFEAT:\n  ITEM:\n    Name: \"Willow Record 11\"\n    Feature Type: class\n    Feature Subtype: n/a\n    Requirements: \"Surveyor 1\"\n  PREREQUISITES:\n    Level: n/a\n    Items: []\n    Repeatable: false\n  PROPERTIES:\n    Magical: false\n    Passive Trait: false\n  USAGE:\n    Uses Spent: 0\n    Uses Max: 1\n  RECOVERY:\n    - Period: sr\n      Type: recoverAll\n  DESCRIPTION:\n    Description: |\n      <p>Temporary importer verification.</p>\n  CHAT_FLAVOR:\n    Chat Description: |\n      n/a"
+          }
+        ],
+        "verify": {
+          "op": "element",
+          "selector": "#ii-input:focus",
+          "count": {
+            "equals": 1
+          }
+        }
+      }
+    },
+    {
+      "on": "player",
+      "name": "Require the actual preview and active Import control",
+      "wait": {
+        "op": "element",
+        "selector": "#ii-window [data-action=import]:enabled",
+        "count": {
+          "equals": 1
+        },
+        "timeoutMs": 13000
+      }
+    },
+    {
+      "on": "player",
+      "name": "The preview shows the authored feature",
+      "expect": {
+        "op": "element",
+        "selector": "#ii-parse-output",
+        "text": {
+          "matches": "Willow Record 11"
+        }
+      }
+    },
+    {
+      "on": "player",
+      "name": "Reach the destination summary with the wheel",
+      "input": {
+        "actions": [
+          {
+            "type": "wheel",
+            "target": {
+              "selector": "#ii-window .ii-destination-picker > summary"
+            },
+            "deltaY": 1200
+          }
+        ],
+        "verify": {
+          "op": "element",
+          "selector": "#ii-window .ii-destination-picker > summary",
+          "count": {
+            "equals": 1
+          }
+        }
+      }
+    },
+    {
+      "on": "player",
+      "name": "Close the importer",
+      "input": {
+        "actions": [
+          {
+            "type": "click",
+            "target": {
+              "selector": "#ii-window [data-action=close]"
+            }
+          }
+        ],
+        "verify": {
+          "op": "element",
+          "selector": "#ii-window",
+          "count": {
+            "equals": 0
+          }
+        }
+      }
+    },
+    {
+      "on": "player",
+      "name": "Return to Chat",
+      "input": {
+        "actions": [
+          {
+            "type": "click",
+            "target": {
+              "selector": "#sidebar-tabs [data-tab=\"chat\"]"
+            }
+          }
+        ],
+        "verify": {
+          "op": "element",
+          "selector": "#chat.active",
+          "count": {
+            "equals": 1
+          }
+        }
+      }
+    }
+  ],
+  "expectCleanup": [
+    {
+      "on": "gm",
+      "storedSettings": true
+    },
+    {
+      "on": "gm",
+      "collection": "items"
+    },
+    {
+      "on": "gm",
+      "collection": "actors"
+    },
+    {
+      "on": "gm",
+      "collection": "messages"
+    },
+    {
+      "on": "player",
+      "clientState": "scene"
+    },
+    {
+      "on": "player",
+      "clientState": "level"
+    },
+    {
+      "on": "player",
+      "clientState": "selection"
+    },
+    {
+      "on": "player",
+      "clientState": "targets"
+    },
+    {
+      "on": "player",
+      "clientState": "camera"
+    },
+    {
+      "on": "player",
+      "clientState": "layer"
+    },
+    {
+      "on": "player",
+      "clientState": "pause"
+    },
+    {
+      "on": "player",
+      "setting": {
+        "namespace": "5e-item-importer",
+        "key": "autoParse"
+      }
+    }
+  ],
+  "cleanup": [
+    {
+      "on": "player",
+      "name": "Close only windows opened by this run and verify the original tab",
+      "evaluate": {
+        "code": "if(args.owned!==true)throw Error(\"Unverified setup\");const app=foundry.applications.instances.get(args.id);for(const w of foundry.applications.instances.values())if(w.refpick?.ownerApp===app?.element&&app?.element)await w.close({animate:false});if(app?.rendered)await app.close({animate:false});if(document.querySelector(\"#items.active\"))ui.sidebar.changeTab(\"chat\",\"primary\");return {ok:!document.getElementById(args.id)&&!document.querySelector(\".ai-refpick-window\")&&!!document.querySelector(\"#chat.active\")};",
+        "args": {
+          "owned": {
+            "$var": "initial.ok"
+          },
+          "id": "ii-window"
+        },
+        "path": "ok",
+        "expect": {
+          "equals": true
+        }
+      }
+    }
+  ]
+}

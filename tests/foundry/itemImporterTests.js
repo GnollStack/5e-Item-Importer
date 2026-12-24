@@ -1193,6 +1193,10 @@ export class ItemImporterTests {
             ].join("\n"));
             await pikeAnimation.item?.buildFoundryData({ deterministicIcons: true, generateAnimations: true });
             const pikeAnimationFlags = pikeAnimation.item?.toJSON?.().foundryData?.flags?.autoanimations;
+            const hintModule = await import("../../scripts/integrations/autoAnimations.js");
+            const missingHints = hintModule.animationHintVideos().filter(video => !hintModule.AutoAnimationsHandler.isVideoAvailable(video))
+                .map(video => hintModule.AutoAnimationsHandler.getVideoPath(video));
+            check("every animation hint exists in the active animation library", !autoAnimationsActive || !missingHints.length, { autoAnimationsActive, missingHints });
             check("diagnostic pike animation prefers spear over fallback sword",
                 autoAnimationsActive ? pikeAnimationFlags?.primary?.video?.animation === "spear" : !pikeAnimationFlags,
                 {

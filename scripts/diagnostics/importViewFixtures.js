@@ -5,7 +5,11 @@ export async function runImportViewFixtures({ Window, Actions, moduleId, prefix,
     const key = `${moduleId}.view.v1.${game.world.id}.${game.user.id}`;
     const saved = localStorage.getItem(key);
     const singleton = Window.instance;
-    const optionSettings = Object.fromEntries(Object.keys(IMPORT_OPTION_SETTINGS[prefix]).map(key => [key, game.settings.get(moduleId, key)]));
+    const storage = game.settings.storage.get("client");
+    const options = Object.keys(IMPORT_OPTION_SETTINGS[prefix]).map(setting => {
+        const path = moduleId + "." + setting;
+        return { setting, path, raw: storage.getItem(path), value: game.settings.get(moduleId, setting) };
+    });
     const snapshot = () => JSON.stringify([game.items, game.actors, game.scenes].map(collection => collection.contents.map(doc => doc.toObject())));
     const before = snapshot();
     const checks = [];
@@ -41,6 +45,12 @@ export async function runImportViewFixtures({ Window, Actions, moduleId, prefix,
         input.value = text;
         await Actions.parse.call(app);
         check("Real parser produces a preview", app.parseState === "valid" && output.querySelector(".ai-section, .ii-section"));
+        const previewBeforeBlur = app.currentParseResults ?? app.currentParseResult;
+        input.focus();
+        const receivedFocus = input.ownerDocument.activeElement === input;
+        input.blur();
+        check("Leaving the unchanged source keeps the parsed object", receivedFocus && previewBeforeBlur
+            && (app.currentParseResults ?? app.currentParseResult) === previewBeforeBlur);
         check("Full preview keeps every section open", !output.querySelector(".collapsed:not([data-default-collapsed])"));
         check("Input help is hidden after preview", [...root.querySelectorAll("[data-input-help]")].every(help => help.hidden));
         check("Preset management is beside the unified picker", !!root.querySelector('[data-open-panel="presets"]') && !root.querySelector("#ai-preset-select"));
@@ -297,14 +307,31 @@ export async function runImportViewFixtures({ Window, Actions, moduleId, prefix,
     } catch (error) {
         checks.push({ name: "fixture execution", success: false, error: error.stack || String(error) });
     } finally {
-        await app.close();
-        for (const [settingKey, value] of Object.entries(optionSettings)) await game.settings.set(moduleId, settingKey, value);
+        const restore = async (name, action) => {
+            try {
+                await action();
+            } catch (error) {
+                checks.push({ name, success: false, error: error.message });
+            }
+        };
+        await restore("Close fixture", () => app.close());
         Window.instance = singleton;
-        if (saved === null) localStorage.removeItem(key);
-        else localStorage.setItem(key, saved);
+        for (const { setting, path, raw, value } of options) {
+            await restore("Restore " + setting, async () => {
+                if (game.settings.get(moduleId, setting) !== value) await game.settings.set(moduleId, setting, value);
+                // A default value may originally have had no client storage entry.
+                if (raw === null) storage.removeItem(path);
+                else if (storage.getItem(path) !== raw) storage.setItem(path, raw);
+            });
+        }
+        await restore("Restore layout", () => {
+            if (saved === null) localStorage.removeItem(key);
+            else localStorage.setItem(key, saved);
+        });
     }
     check("All world Item, Actor, and Scene sources unchanged", snapshot() === before);
-    check("Original import settings restored", Object.entries(optionSettings).every(([settingKey, value]) => game.settings.get(moduleId, settingKey) === value));
+    check("Original import settings restored", options.every(({ setting, path, value, raw }) =>
+        game.settings.get(moduleId, setting) === value && storage.getItem(path) === raw));
     check("Original layout preferences restored", localStorage.getItem(key) === saved);
     return { success: checks.every(check => check.success), checks, measurements };
 }

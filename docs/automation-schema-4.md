@@ -1,6 +1,6 @@
 # Automation storage in schema 4
 
-Reviewed against Foundry 14.370, dnd5e 6.1.0, MIDI-QOL 14.7.0 and DAE 14.6.10.
+Reviewed against Foundry 14.371, dnd5e 6.1.2, MIDI-QOL 14.7.5 and DAE 14.6.14.
 
 Use `AUTOMATION` inside an existing Item, Activity or Effect block. This is a typed, reviewed mapping, not a raw-data escape hatch. Unknown keys fail with their exact path. Native fields keep their existing YAML sections. Do not combine canonical automation with legacy MIDI/DAE sections in the same Activity or Effect.
 
