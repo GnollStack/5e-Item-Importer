@@ -546,7 +546,7 @@ For licensing inquiries or permission slips:
 
 <div align="center">
 
-**Author:** [GnollStack](https://github.com/GnollStack) · **Compatibility:** Foundry VTT v14 only (verified v14.369)
+**Author:** [GnollStack](https://github.com/GnollStack) · **Compatibility:** Foundry VTT v14 only (verified v14.371)
 
 [⬆ Back to Top](#5e-item-importer)
 
