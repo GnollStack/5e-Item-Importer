@@ -145,7 +145,7 @@ export async function buildItemFeaturePreview(item, {
     if (typeof core?.getAutoAnimationPreview === "function") {
         try {
             preview.animation = await Promise.resolve(core.getAutoAnimationPreview(item, {
-                enabled: generateAnimations
+                enabled: generateAnimations && globalThis.game?.modules?.get("autoanimations")?.active === true
             }));
         } catch (error) {
             preview.animation = { available: false, issues: [error?.message || String(error)] };

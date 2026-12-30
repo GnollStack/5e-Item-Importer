@@ -71,6 +71,29 @@ export const TRAIT_CATEGORY_CORRECTIONS = Object.freeze({
   "tool:artisan": "tool:art", "tool:gaming": "tool:game", "tool:musical": "tool:music"
 });
 
+// dnd5e's trait labels can refer to a category, a nested language, a base Item
+// or a separate registry such as vehicleTypes. Never load a pack during parsing.
+function containsTrait(registry, id) {
+  if (Object.hasOwn(registry, id)) return true;
+  return Object.values(registry).some(entry => entry?.children && containsTrait(entry.children, id));
+}
+
+/** Only flag unknown keys when the running system supplies a populated registry. */
+export function isUnknownTraitKey(key, config = globalThis.CONFIG?.DND5E) {
+  const [trait, ...parts] = key.split(":");
+  const descriptor = config?.traits?.[trait];
+  const registry = config?.[descriptor?.configKey ?? trait];
+  if (!registry || !Object.keys(registry).length) return false;
+  const extraKeys = [
+    descriptor?.special?.configKey,
+    ...Object.values(descriptor?.children ?? {}),
+    ...(descriptor?.subtypes?.ids ?? [])
+  ].filter(Boolean);
+  const registries = [registry, ...extraKeys.map(name => config[name]).filter(Boolean)];
+  return parts.some(part => part !== "*" && part !== "ALL"
+    && !registries.some(entries => containsTrait(entries, part)));
+}
+
 const ABILITY_LABELS = Object.freeze({ str: "Str", dex: "Dex", con: "Con", int: "Int", wis: "Wis", cha: "Cha" });
 
 /**

@@ -7,7 +7,7 @@ import { createReference } from '../itemReferenceResolver.js';
 import {
     ADVANCEMENT_ROOTS, ADVANCEMENT_COMMON_KEYS, ADVANCEMENT_KEYS, MULTI_LEVEL_ADVANCEMENT_TYPES,
     GRANTABLE_ITEM_TYPES, SPELL_METHODS, SCALE_VALUE_TYPES, TRAIT_MODES, TRAIT_KEY_PATTERN,
-    TRAIT_CATEGORY_CORRECTIONS, CLASS_RESTRICTIONS, SORTING_MODES, ABILITY_IDS
+    TRAIT_CATEGORY_CORRECTIONS, isUnknownTraitKey, CLASS_RESTRICTIONS, SORTING_MODES, ABILITY_IDS
 } from '../itemAdvancement.js';
 import { parseItemRarities } from '../itemRarities.js';
 import { parseAutomation } from '../automationFields.js';
@@ -2588,6 +2588,7 @@ export class YamlItemParser {
             return;
         }
         const roots = Object.keys(ADVANCEMENT_ROOTS).join(', ');
+        const idLocations = new Map();
         section.forEach((entry, index) => {
             const location = `ADVANCEMENT[${index}]`;
             if (!isPlainMapping(entry)) {
@@ -2617,6 +2618,14 @@ export class YamlItemParser {
                 }
             }
             const advancement = this.extractAdvancementCommon(body, type, where);
+            if (advancement._id) {
+                const first = idLocations.get(advancement._id);
+                if (first) {
+                    this.addError(`${where}: duplicate Advancement ID "${advancement._id}" already used by ${first}. Give each advancement a unique ID or omit the ID to generate one.`);
+                    return;
+                }
+                idLocations.set(advancement._id, where);
+            }
             const path = `advancement[${item.advancement.length}]`;
             advancement.configuration = this.extractAdvancementConfiguration(root, body, where, item, path);
             item.advancement.push(advancement);
@@ -3013,6 +3022,9 @@ export class YamlItemParser {
         }
         const correction = TRAIT_CATEGORY_CORRECTIONS[key.toLowerCase()];
         if (correction) this.addWarning(`${where}: dnd5e names that category "${correction}", not "${key}"; the key is stored as written.`);
+        else if (isUnknownTraitKey(key)) {
+            this.addWarning(`${where}: "${key}" is not registered in this world's D&D 5e configuration. The key is preserved, but the benefit may not apply.`);
+        }
     }
 
     extractTraitConfiguration(body, where) {

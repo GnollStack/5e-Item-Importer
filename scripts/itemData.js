@@ -1390,6 +1390,9 @@ export class ItemData {
       const advancement = {};
       for (const entry of this.advancement) {
         const id = entry._id || randomDocumentId();
+        if (Object.hasOwn(advancement, id)) {
+          throw new Error(`Duplicate Advancement ID "${id}" on "${this.name}". Each advancement needs its own ID.`);
+        }
         const record = {
           _id: id,
           type: entry.type,

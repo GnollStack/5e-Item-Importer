@@ -241,16 +241,9 @@ export class AutoAnimationsHandler {
    * @returns {Object|null} The flags object or null
    */
   static generateFlags(itemData, options = {}) {
+    if (options.enabled === false) return null;
     if (itemData.type !== "weapon") {
-      const minimumConfidence = Number.isFinite(options.minimumConfidence)
-        ? options.minimumConfidence
-        : 0.75;
-      const preview = getAutoAnimationPreview(itemData, options);
-      if (preview.recognized) return null;
-      const selected = preview.candidates.find((candidate) =>
-        candidate.confidence >= minimumConfidence
-          && (options.checkAvailability === false || this.isVideoAvailable(candidate.video))
-      ) ?? null;
+      const { selected } = getAutoAnimationPreview(itemData, options);
       return selected ? buildAutoAnimationFlagsFromCandidate(itemData, selected, options) : null;
     }
 
@@ -466,31 +459,28 @@ function itemProperties(item) {
   return new Set(Object.entries(properties ?? {}).filter(([, enabled]) => enabled).map(([key]) => key));
 }
 
-function extractDamageTypes(item) {
+function extractDamageTypes(item, options) {
   const types = new Set();
-  const candidates = [
-    item?.damage?.type,
-    item?.damage?.types,
-    item?.system?.damage?.base?.types
-  ];
-  for (const candidate of candidates) {
-    for (const type of candidate instanceof Set
-      ? candidate
-      : Array.isArray(candidate)
-        ? candidate
-        : candidate
-          ? [candidate]
-          : []) types.add(String(type).toLowerCase());
-  }
-  const pending = item?.pendingActivities ?? [];
-  for (const entry of pending) {
-    const parts = entry?.rawData?.[entry.key]?.DAMAGE?.DAMAGE_PARTS
-      ?? entry?.rawData?.[entry.key]?.SAVE_DAMAGE?.DAMAGE_PARTS
-      ?? [];
-    for (const part of parts) {
-      const type = part?.["Damage Type"];
-      if (type) types.add(String(type).toLowerCase());
+  function add(input) {
+    for (const value of typeof input === "string" ? input.split(",") : values(input)) {
+      if (typeof value === "string" && value.trim()) types.add(value.trim().toLowerCase());
     }
+  }
+  add(item.damage?.type);
+  add(item.damage?.types);
+  add(item.explicitSource?.system?.damage?.base?.types);
+  add(item.system?.damage?.base?.types);
+  for (const entry of options.activities ?? item.pendingActivities ?? []) {
+    const block = entry?.rawData?.[entry.key];
+    const parts = block?.DAMAGE?.DAMAGE_PARTS ?? block?.SAVE_DAMAGE?.DAMAGE_PARTS ?? block?.["MIDI DAMAGE_PARTS"];
+    for (const part of values(parts)) {
+      // Strict exports use a nested list. Older templates use the singular field.
+      add(part?.DAMAGE_DATA?.["Damage Types"] ?? part?.["Damage Type"]);
+    }
+    for (const part of values(block?.AUTOMATION?.["midi-qol"]?.fields?.damage?.parts)) add(part?.types);
+  }
+  for (const activity of values(item.system?.activities)) {
+    for (const part of values(activity?.damage?.parts)) add(part?.types);
   }
   return [...types].sort();
 }
@@ -557,7 +547,7 @@ export function getAutoAnimationCandidates(item, options = {}) {
   if (!item || typeof item !== "object") return [];
   const output = [];
   const type = String(item.type ?? "").toLowerCase();
-  const damageTypes = extractDamageTypes(item);
+  const damageTypes = extractDamageTypes(item, options);
   const kinds = activityKinds(item, options);
   const area = type === "weapon" ? null : areaShape(item, options);
 
@@ -673,23 +663,26 @@ export function getAutoAnimationCandidates(item, options = {}) {
   }
 
   nameHints(item, output);
-  // A range video needs a target, which a placed area may not have. Leave those Items to Automatic Recognition.
-  const usable = area ? output.filter(candidate => !["melee", "range"].includes(candidate.video.dbSection)) : output;
+  // A placed area may have no target. Leave unmatched shapes to Automatic Recognition.
+  const usable = area ? output.filter(candidate => candidate.video.dbSection === "templatefx") : output;
   return usable.sort((a, b) =>
     b.confidence - a.confidence || a.id.localeCompare(b.id) || String(a.path).localeCompare(String(b.path))
   );
 }
 
-/** Select the first installed candidate and return the full preview model. */
+/** The preview and the Item builder use the same selection and confidence threshold. */
 export function getAutoAnimationPreview(item, options = {}) {
   const candidates = getAutoAnimationCandidates(item, options);
-  const checkAvailability = options.checkAvailability !== false;
+  const minimumConfidence = Number.isFinite(options.minimumConfidence) ? options.minimumConfidence : 0.75;
+  const weapon = String(item?.type ?? "").toLowerCase() === "weapon";
   // Weapons keep their base-weapon animation. Anything else yields to a name Automated Animations already knows.
-  const recognized = String(item?.type ?? "").toLowerCase() !== "weapon"
+  const recognized = !weapon
     && AutoAnimationsHandler.isRecognizedByName(item?.name, { hasArea: !!areaShape(item ?? {}, options) });
-  const selected = recognized ? null : candidates.find((candidate) =>
-    !checkAvailability || AutoAnimationsHandler.isVideoAvailable(candidate.video)
-  ) ?? (!checkAvailability || !AutoAnimationsHandler.hasAvailabilityApi() ? candidates[0] ?? null : null);
+  const selected = recognized || options.enabled === false ? null : candidates.find(candidate =>
+    weapon ? candidate.id === "weapon-primary"
+      : candidate.confidence >= minimumConfidence
+        && (options.checkAvailability === false || AutoAnimationsHandler.isVideoAvailable(candidate.video))
+  ) ?? null;
   return {
     supported: candidates.length > 0,
     recognized,

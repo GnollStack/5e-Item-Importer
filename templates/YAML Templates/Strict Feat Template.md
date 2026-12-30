@@ -439,7 +439,7 @@ The completed examples below demonstrate array nesting for a passive +1 AC featu
 
 | Common key | Description | Accepted values |
 |---|---|---|
-| `Advancement ID` | Stable 16-character ID; omit (`n/a`) to allocate one. | 16 alphanumeric characters or `n/a`. |
+| `Advancement ID` | Each ID must be unique within the feat. Omit it or use `n/a` to generate one. A duplicate blocks that feat and the error identifies both entries. | 16 alphanumeric characters or `n/a`. |
 | `Level` | Character level at which the advancement applies; `0` means any level. Not used by `CHOOSE_ITEMS` and `SCALE_VALUE`, which take levels from their entries. | Non-negative integer. |
 | `Name`, `Hint`, `Icon` | Optional display name, HTML hint and icon path. | Text, HTML, file path or `n/a`. |
 | `Class Restriction` | Limits the advancement to a primary or secondary class. | `primary`, `secondary` or `n/a`. |
@@ -457,7 +457,7 @@ The completed examples below demonstrate array nesting for a passive +1 AC featu
 
 **Spell configuration** (`SPELL`): `Ability` lists spellcasting ability identifiers; `Method` is `atwill`, `innate`, `ritual`, `pact` or `spell`; `Prepared` is `unprepared`, `prepared` or `always`; `Uses Max`/`Uses Per`/`Require Slot` give the granted spells their own uses.
 
-**Trait keys** use `<trait>:<category>[:<child>]`: traits are `saves`, `skills`, `languages`, `armor`, `weapon`, `tool`, `di`, `dr`, `dv`, `ci` and `dm`; `*` and `ALL` are wildcards. Categories use dnd5e identifiers (`weapon:sim`, `weapon:mar`, `armor:lgt`, `armor:med`, `armor:hvy`, `armor:shl`, `tool:art`); the parser warns when it sees the spelled-out names instead.
+**Trait keys** use `<trait>:<category>[:<child>]`. The supported traits are `saves`, `skills`, `languages`, `armor`, `weapon`, `tool`, `di`, `dr`, `dv`, `ci` and `dm`. Use `*` and `ALL` for wildcards. Categories use dnd5e identifiers such as `weapon:sim`, `weapon:mar`, `armor:lgt`, `armor:med`, `armor:hvy`, `armor:shl` and `tool:art`. When the world has a list of valid names, the importer warns about unrecognized names in grants and choices. It keeps the original value so you can check the spelling or use it in another world.
 
 ### **Recovery Periods**
 | Period | Description |

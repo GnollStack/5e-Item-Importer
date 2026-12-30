@@ -213,7 +213,7 @@ WEAPON:
 
 ### Let a Chatbot Fill It In
 
-The templates are written strictly so chatbots like Claude, ChatGPT and Gemini fill them in correctly, quickly, and only in a way Foundry can understand. Give yours the free [Importer LLM Pack](https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/14.5.2) and it writes complete Items from an item's rules text, one at a time or a whole batch. For best results:
+The templates are written strictly so chatbots like Claude, ChatGPT and Gemini fill them in correctly, quickly, and only in a way Foundry can understand. Give yours the free [Importer LLM Pack](https://github.com/GnollStack/bakshis-bazaar-archives/tree/main/importer-llm-pack/14.5.3) and it writes complete Items from an item's rules text, one at a time or a whole batch. For best results:
 
 1. Create a chat or project in your chatbot, a Claude or ChatGPT Project works well, paste the pack's project instructions, and upload the files its README lists for your modules.
 2. Paste the item's rules text and ask for the Item along with what you want said item to do.
